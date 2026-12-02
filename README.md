@@ -1,6 +1,6 @@
 # LexiSense - Contract Lifecycle Management Platform
 
-Enterprise AI-powered Contract Lifecycle Management SaaS built with React 19, FastAPI, and MongoDB.
+AI-powered Contract Lifecycle Management SaaS built with React 19, FastAPI, and MongoDB.
 
 ## Product focus
 
