@@ -2,5 +2,7 @@
 #   --extra-index-url https://d33sy5i8bnduwe.cloudfront.net/simple/ -r requirements-emergent.txt
 # emergentintegrations 0.2.2 hard-pins litellm==1.80.0 / openai==1.99.9, which
 # conflict with requirements.txt, so its deps are intentionally skipped.
+# The 0.2.2 wheel was republished, so the old hash no longer matched and every
+# --require-hashes install failed. This is the hash of the wheel served today.
 emergentintegrations==0.2.2 \
-    --hash=sha256:7c703b4a8112c59d61ed4bf5502b64d916594265ce48201dc0d05408fedf05dd
+    --hash=sha256:be898e24d7870392dde45b5489310adba2e21970ad717267cfbeefe147ec54e7
