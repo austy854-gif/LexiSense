@@ -85,6 +85,11 @@ jobs:
               missing=1
             fi
           done
+          # Report the shape only; never print any part of the value.
+          if [[ -n "${MONGODB_BACKUP_URI:-}" && ! "$MONGODB_BACKUP_URI" =~ ^mongodb(\+srv)?:// ]]; then
+            echo "::error::MONGODB_BACKUP_URI must start with mongodb:// or mongodb+srv:// (check for quotes, spaces or a 'NAME=' prefix)"
+            missing=1
+          fi
           if ! grep -Eq '^age1[02-9ac-hj-np-z]{58}$' "$RECIPIENTS_FILE"; then
             echo "::error::${RECIPIENTS_FILE} has no age1... public key yet (placeholder?)"
             missing=1

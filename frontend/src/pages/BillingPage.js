@@ -301,7 +301,7 @@ export default function BillingPage() {
                 </Button>
               )}
               {primary.kind === CTA_CONTACT && (
-                <a className="text-sm font-medium underline" href="mailto:support@lexisense.ai">
+                <a className="text-sm font-medium underline" href="mailto:support@lexisense.net">
                   {primary.label}
                 </a>
               )}

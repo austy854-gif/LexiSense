@@ -390,7 +390,7 @@ jobs:
       # 1) Visibility: scan the whole repo (incl. frontend dev lockfiles) and
       #    upload everything to GitHub code scanning. Never fails the job.
       - name: Run Trivy vulnerability scanner (full repo, report only)
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: 'fs'
           scan-ref: '.'
@@ -405,7 +405,7 @@ jobs:
       #    in production -- backend runtime requirements and the built image
       #    (which contains no node_modules, only the compiled frontend).
       - name: Trivy gate - backend runtime requirements
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: 'fs'
           scan-ref: 'backend/requirements.txt'
@@ -416,7 +416,7 @@ jobs:
       - name: Build production image for scanning
         run: docker build -t lexisense:ci-scan .
       - name: Trivy gate - production image
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: 'image'
           image-ref: 'lexisense:ci-scan'

@@ -20,6 +20,12 @@ async def stored_contract(db, org_id):
     await db.chat_history.insert_one(
         {"contractId": contract["id"], "message": "Keep me"}
     )
+    await db.contract_versions.insert_many(
+        [
+            {"contractId": contract["id"], "version": 1, "originalText": "secret"},
+            {"contractId": "another-contract", "version": 1, "originalText": "other"},
+        ]
+    )
     return admin, contract
 
 
@@ -56,6 +62,7 @@ async def test_storage_failure_preserves_contract_and_chat(
     )
     assert await db.contracts.find_one({"id": contract["id"]}) is not None
     assert await db.chat_history.count_documents({"contractId": contract["id"]}) == 1
+    assert await db.contract_versions.count_documents({}) == 2
     audit.assert_not_awaited()
     assert "Failed to delete contract file" in caplog.text
 
@@ -89,6 +96,9 @@ async def test_successful_storage_delete_removes_contract_and_chat(
     assert response.status_code == 200, response.text
     assert await db.contracts.find_one({"id": contract["id"]}) is None
     assert await db.chat_history.count_documents({"contractId": contract["id"]}) == 0
+    # Versions carry the full contract text: none may outlive the contract.
+    remaining = await db.contract_versions.find({}, {"_id": 0}).to_list(10)
+    assert [v["contractId"] for v in remaining] == ["another-contract"]
     audit.assert_awaited_once()
     if storage == "already_absent":
         s3.delete_object.assert_not_called()
