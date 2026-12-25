@@ -20,7 +20,7 @@ dnspython==2.9.2
 email-validator==2.3.0
 fastapi==0.162.5
 fastuuid==0.14.0
-filelock==4.2.10
+filelock==4.3.0
 flake8==7.5.0
 frozenlist==1.8.0
 fsspec==2026.9.0
@@ -50,7 +50,6 @@ jq==1.13.0
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 librt==0.16.0
-litellm==1.109.1
 markdown-it-py==4.3.0
 MarkupSafe==3.0.4
 mccabe==0.7.0
@@ -83,7 +82,7 @@ Pygments==2.21.0
 PyJWT==2.15.1
 pymongo==4.20.0
 pyparsing==3.3.3
-pypdf==6.21.4
+pypdf==7.2.0
 pytest==9.2.0
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.4
@@ -126,6 +125,3 @@ yarl==1.25.1
 zipp==3.23.0
 celery==5.7.0
 redis==5.0.1
-# NOTE: emergentintegrations==0.2.2 hard-pins litellm==1.80.0 / openai==1.99.9,
-# which conflicts with the security bumps above. It is installed separately with
-# --no-deps from Emergent's index (see root Dockerfile / backend/Dockerfile).

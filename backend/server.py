@@ -507,7 +507,7 @@ async def health_check():
     checks["storage"] = await _probe_storage()
 
     # AI + email configuration checks (no outbound calls, no secret values)
-    checks["ai"] = _probe_config("EMERGENT_LLM_KEY")
+    checks["ai"] = _probe_config("OPENAI_API_KEY")
     checks["email"] = _probe_config("RESEND_API_KEY")
 
     return {
