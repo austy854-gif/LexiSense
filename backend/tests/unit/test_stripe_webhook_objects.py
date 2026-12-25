@@ -68,4 +68,4 @@ async def test_a_signed_subscription_event_updates_billing(webhook, client, db):
     assert response.status_code == 200
     billing = await db.organization_billing.find_one({"organizationId": "org-a"})
     assert billing["stripeSubscriptionId"] == "sub_1"
-    assert billing["subscriptionStatus"] == "active"
+    assert billing["billingStatus"] == "active"
