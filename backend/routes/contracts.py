@@ -15,6 +15,8 @@ import re
 import uuid
 
 from models.contract import (
+    MAX_TITLE_CHARS,
+    MAX_TYPE_CHARS,
     Contract,
     ContractCreate,
     ContractResponse,
@@ -610,9 +612,9 @@ async def _after_upload_committed(current_user: dict, contract) -> None:
 @router.post("", response_model=ContractResponse)
 async def upload_contract(
     file: UploadFile = File(...),
-    title: str = Form(...),
-    counterparty: Optional[str] = Form(None),
-    contractType: str = Form("General"),
+    title: str = Form(..., max_length=MAX_TITLE_CHARS),
+    counterparty: Optional[str] = Form(None, max_length=MAX_TITLE_CHARS),
+    contractType: str = Form("General", max_length=MAX_TYPE_CHARS),
     current_user: dict = Depends(get_current_user),
 ):
     """Upload and analyze a new contract."""
@@ -768,7 +770,7 @@ async def upload_contract(
 @router.post("/bulk")
 async def bulk_upload_contracts(
     files: List[UploadFile] = File(...),
-    contractType: str = Form("General"),
+    contractType: str = Form("General", max_length=MAX_TYPE_CHARS),
     current_user: dict = Depends(get_current_user),
 ):
     """Bulk upload multiple contracts at once."""
@@ -840,7 +842,7 @@ async def bulk_upload_contracts(
                     file.filename.rsplit(".", 1)[0]
                     .replace("_", " ")
                     .replace("-", " ")
-                    .title()
+                    .title()[:MAX_TITLE_CHARS]
                 )
 
                 # Analyze contract

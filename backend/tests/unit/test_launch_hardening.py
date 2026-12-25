@@ -155,3 +155,17 @@ def test_expiration_email_escapes_contract_fields():
     assert "<a href=\"https://evil.example\">" not in html
     assert "&lt;a href=" in html
     assert "\n" not in subject and "\r" not in subject
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"title": "x" * 201}, {"tags": ["x" * 51]}, {"tags": ["a"] * 21}],
+)
+async def test_oversized_contract_metadata_is_rejected(app, client, db, admin, body):
+    await db.contracts.insert_one(make_contract(ORG, admin["id"], contract_id="c-big"))
+
+    response = await client.patch(
+        f"{API_PREFIX}/contracts/c-big", json=body, headers=auth_headers(admin)
+    )
+
+    assert response.status_code == 422

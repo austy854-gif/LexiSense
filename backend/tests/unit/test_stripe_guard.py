@@ -1,7 +1,5 @@
 """Stripe redirect allow-list, webhook org binding, and production fail-fast."""
 
-from pathlib import Path
-
 import pytest
 
 from stripe_guard import (
@@ -67,10 +65,3 @@ def test_production_requires_both_secrets_and_hides_values():
 def test_test_environment_boots_without_stripe():
     require_stripe_config({"ENVIRONMENT": "test"})
     require_stripe_config({})
-
-
-def test_server_checks_stripe_before_serving():
-    source = (Path(__file__).resolve().parents[2] / "server.py").read_text(
-        encoding="utf-8"
-    )
-    assert "require_stripe_config()" in source

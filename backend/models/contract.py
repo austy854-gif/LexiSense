@@ -1,7 +1,14 @@
 from pydantic import BaseModel, Field, ConfigDict
-from typing import Optional, List, Any, Dict
+from typing import Annotated, Optional, List, Any, Dict
 from datetime import datetime, timezone
 import uuid
+
+
+#: Bounds on user-supplied contract metadata.
+MAX_TITLE_CHARS = 200
+MAX_TYPE_CHARS = 100
+MAX_TAGS = 20
+Tag = Annotated[str, Field(max_length=50)]
 
 
 class ContractAnalysis(BaseModel):
@@ -83,12 +90,12 @@ class ContractUpdate(BaseModel):
     payload out of URLs/logs and gives FastAPI a single validated schema.
     """
 
-    title: Optional[str] = None
-    counterparty: Optional[str] = None
-    contractType: Optional[str] = None
+    title: Optional[str] = Field(None, max_length=MAX_TITLE_CHARS)
+    counterparty: Optional[str] = Field(None, max_length=MAX_TITLE_CHARS)
+    contractType: Optional[str] = Field(None, max_length=MAX_TYPE_CHARS)
     status: Optional[str] = None
-    tags: Optional[List[str]] = None
-    changeReason: Optional[str] = None
+    tags: Optional[List[Tag]] = Field(None, max_length=MAX_TAGS)
+    changeReason: Optional[str] = Field(None, max_length=500)
 
 
 class ChatMessage(BaseModel):
