@@ -1,3 +1,4 @@
+import asyncio
 import io
 import logging
 from typing import Optional
@@ -32,7 +33,7 @@ def extract_text_from_pdf(file_content: bytes) -> Optional[str]:
     except FileRejected:
         raise
     except Exception as e:
-        logger.error(f"PDF extraction failed: {e}")
+        logger.error("PDF extraction failed: %s", type(e).__name__)
         return None
 
 
@@ -40,7 +41,7 @@ async def extract_text_from_file(file_content: bytes, mime_type: str) -> Optiona
     """Extract text content from a file based on its mime type."""
     try:
         if mime_type == "application/pdf":
-            return extract_text_from_pdf(file_content)
+            return await asyncio.to_thread(extract_text_from_pdf, file_content)
         elif mime_type in ["text/plain", "text/markdown"]:
             return file_content.decode("utf-8", errors="ignore")
         else:
@@ -49,5 +50,5 @@ async def extract_text_from_file(file_content: bytes, mime_type: str) -> Optiona
     except FileRejected:
         raise
     except Exception as e:
-        logger.error(f"Failed to extract text: {e}")
+        logger.error("Failed to extract text: %s", type(e).__name__)
         return None

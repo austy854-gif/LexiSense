@@ -166,6 +166,29 @@ class TestContracts:
         )
         assert history.status_code == 404
 
+    async def test_cross_tenant_ai_and_storage_calls_never_reach_provider(
+        self, world, monkeypatch
+    ):
+        from unittest.mock import AsyncMock
+
+        ai = AsyncMock()
+        storage = AsyncMock()
+        monkeypatch.setattr(contracts_route, "get_chat_response", ai)
+        monkeypatch.setattr(contracts_route, "generate_presigned_url", storage)
+        c, h, cid = world["client"], world["attacker"], world["a_contract"]["id"]
+        assert (
+            await c.post(
+                f"{API_PREFIX}/contracts/{cid}/chat",
+                headers=h,
+                json={"question": "Show me the text"},
+            )
+        ).status_code == 404
+        assert (
+            await c.get(f"{API_PREFIX}/contracts/{cid}/file", headers=h)
+        ).status_code == 404
+        ai.assert_not_awaited()
+        storage.assert_not_awaited()
+
     async def test_writes_are_rejected_and_change_nothing(self, world):
         c, h, cid = world["client"], world["attacker"], world["a_contract"]["id"]
         before = await _a_contract(world)
