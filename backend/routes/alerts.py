@@ -1,8 +1,10 @@
 from fastapi import APIRouter, HTTPException, status, Depends, BackgroundTasks, Request
 from fastapi.responses import JSONResponse
-from typing import List, Optional
+from typing import Annotated, List
 from datetime import datetime, timezone, timedelta
 import logging
+
+from pydantic import BaseModel, Field
 
 from models.alerts import AlertSettings
 from utils.auth import get_current_user
@@ -35,10 +37,16 @@ async def get_alert_settings(current_user: dict = Depends(get_current_user)):
     return settings
 
 
+class AlertSettingsUpdate(BaseModel):
+    alertDays: List[Annotated[int, Field(ge=1, le=365)]] = Field(
+        min_length=1, max_length=10
+    )
+    emailEnabled: bool = True
+
+
 @router.put("/settings")
 async def update_alert_settings(
-    alertDays: List[int] = [30, 14, 7, 1],
-    emailEnabled: bool = True,
+    update: AlertSettingsUpdate,
     current_user: dict = Depends(get_current_user),
 ):
     """Update alert settings for the organization."""
@@ -47,8 +55,8 @@ async def update_alert_settings(
 
     settings = AlertSettings(
         organizationId=current_user["organizationId"],
-        alertDays=sorted(alertDays, reverse=True),
-        emailEnabled=emailEnabled,
+        alertDays=sorted(set(update.alertDays), reverse=True),
+        emailEnabled=update.emailEnabled,
     )
 
     await db.alert_settings.update_one(
@@ -146,6 +154,7 @@ async def get_alert_history(
     limit: int = 50, current_user: dict = Depends(get_current_user)
 ):
     """Get history of sent alerts."""
+    limit = max(1, min(limit, 200))
     contracts = await db.contracts.find(
         {"organizationId": current_user["organizationId"]},
         {"_id": 0, "id": 1, "title": 1},

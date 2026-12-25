@@ -1361,8 +1361,10 @@ async def delete_contract(
     await db.contracts.delete_one(
         {"id": contract_id, "organizationId": current_user["organizationId"]}
     )
-    # Chat rows carry no organizationId; contract_id was verified in this org.
+    # Chat and version rows carry no organizationId; contract_id was verified in
+    # this org. Versions hold the full document text, so they must go too.
     await db.chat_history.delete_many({"contractId": contract_id})
+    await db.contract_versions.delete_many({"contractId": contract_id})
 
     await log_action(
         organization_id=current_user["organizationId"],

@@ -528,7 +528,8 @@ REQUESTS = {
     "routes.alerts.get_expiring_contracts": ("GET", "/alerts/expiring", {}),
     "routes.alerts.get_alert_history": ("GET", "/alerts/history", {}),
     "routes.alerts.update_alert_settings": (
-        "PUT", "/alerts/settings", {"params": {"emailEnabled": "false"}},
+        "PUT", "/alerts/settings",
+        {"json": {"alertDays": [7], "emailEnabled": False}},
     ),
     "routes.alerts.check_and_send_alerts": ("POST", "/alerts/check-and-send", {}),
     "routes.templates.list_templates": ("GET", "/templates", {}),

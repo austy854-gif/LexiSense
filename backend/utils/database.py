@@ -206,6 +206,28 @@ INDEX_SPECIFICATION: Dict[str, List[Dict[str, Any]]] = {
 }
 
 
+async def _create_index(collection, spec: Dict[str, Any]) -> None:
+    options = {
+        "name": spec["name"],
+        "unique": spec.get("unique", False),
+        "sparse": spec.get("sparse", False),
+    }
+    if "expireAfterSeconds" not in spec:
+        await collection.create_index(spec["keys"], **options)
+        return
+
+    options["expireAfterSeconds"] = spec["expireAfterSeconds"]
+    try:
+        await collection.create_index(spec["keys"], **options)
+    except Exception as exc:
+        # 85 IndexOptionsConflict: earlier releases built this index without the
+        # TTL, and MongoDB will not change the option in place.
+        if getattr(exc, "code", None) != 85:
+            raise
+        await collection.drop_index(spec["name"])
+        await collection.create_index(spec["keys"], **options)
+
+
 async def apply_indexes(db) -> Dict[str, int]:
     """Create every index in :data:`INDEX_SPECIFICATION`.
 
@@ -221,12 +243,7 @@ async def apply_indexes(db) -> Dict[str, int]:
         collection = db[collection_name]
         for spec in specs:
             try:
-                await collection.create_index(
-                    spec["keys"],
-                    name=spec["name"],
-                    unique=spec.get("unique", False),
-                    sparse=spec.get("sparse", False),
-                )
+                await _create_index(collection, spec)
                 created += 1
             except Exception as exc:  # pragma: no cover - depends on live data
                 failed.append(f"{collection_name}.{spec['name']}")

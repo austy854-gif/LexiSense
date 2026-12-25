@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, status, Depends
 from typing import List, Optional
 from datetime import datetime, timezone
 import logging
+import re
 
 from models.template import (
     ContractTemplate,
@@ -261,6 +262,8 @@ async def list_templates(
     }
 
     if search:
+        # Literal match: a user-supplied pattern could be invalid or backtrack.
+        search = re.escape(search[:200])
         query["$and"] = [
             {
                 "$or": [
