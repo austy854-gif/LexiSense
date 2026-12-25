@@ -138,6 +138,18 @@ async def _read_contract_file(filename: str, file_content: bytes):
         content_type, extension = validate_upload(filename or "", file_content)
     except UploadRejected as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    from services.malware_scan import MalwareDetected, ScannerUnavailable, scan_upload
+
+    try:
+        await scan_upload(file_content)
+    except MalwareDetected:
+        raise HTTPException(
+            status_code=400, detail="This file failed the malware scan."
+        )
+    except ScannerUnavailable:
+        raise HTTPException(
+            status_code=503, detail="File scanning is temporarily unavailable."
+        )
     try:
         extracted = await extract_text_from_file(file_content, content_type)
     except FileRejected as exc:
@@ -989,7 +1001,7 @@ async def chat_with_contract(
         return ChatResponse(answer=answer, contractId=contract_id)
 
     except Exception as e:
-        logger.error(f"Chat failed: {e}")
+        logger.error("Chat failed: %s", type(e).__name__)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Unable to process question",

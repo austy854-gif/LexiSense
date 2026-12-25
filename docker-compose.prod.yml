@@ -52,6 +52,8 @@ services:
       - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
       - AWS_S3_BUCKET=${AWS_S3_BUCKET}
       - AWS_REGION=${AWS_REGION}
+      - CLAMAV_HOST=${CLAMAV_HOST:?Configure a private ClamAV daemon}
+      - CLAMAV_PORT=${CLAMAV_PORT:-3310}
     env_file:
       - backend/.env
     depends_on:

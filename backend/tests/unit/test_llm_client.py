@@ -41,6 +41,7 @@ async def test_complete_sends_both_messages_with_a_timeout(fake_openai):
 
     call = fake_openai.calls[0]
     assert call["model"] == "gpt-5.2"
+    assert call["store"] is False
     assert call["client"]["api_key"] == "key"
     assert call["client"]["timeout"] > 0
     assert [m["content"] for m in call["messages"]] == ["system text", "user text"]

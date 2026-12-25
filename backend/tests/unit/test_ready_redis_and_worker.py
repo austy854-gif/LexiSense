@@ -253,3 +253,27 @@ async def test_ready_redis_ping_failure_is_503(
     assert body["status"] == "not_ready" and body["checks"]["redis"] == "unhealthy"
     assert "secret" not in caplog.text and "upstash" not in caplog.text
     assert "secret" not in r.text
+
+
+async def test_production_readiness_requires_scanner_and_storage(
+    ready_app, monkeypatch
+):
+    from unittest.mock import AsyncMock
+    from services import malware_scan
+
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setattr(malware_scan, "scanner_ready", AsyncMock(return_value=False))
+    monkeypatch.setattr(
+        ready_app, "_probe_storage", AsyncMock(return_value={"status": "healthy"})
+    )
+    r = await _get_ready(ready_app)
+    assert r.status_code == 503
+    assert r.json()["checks"]["malware_scanner"] is False
+    monkeypatch.setattr(malware_scan, "scanner_ready", AsyncMock(return_value=True))
+    monkeypatch.setattr(
+        ready_app, "_probe_storage", AsyncMock(return_value={"status": "degraded"})
+    )
+    r = await _get_ready(ready_app)
+    assert r.status_code == 503
+    assert r.json()["checks"]["storage"] is False
+    assert r.headers["Cache-Control"] == "no-store"

@@ -262,13 +262,13 @@ async def _analyze_chunk(chunk: str) -> Optional[Dict[str, Any]]:
     response = await complete(
         OPENAI_API_KEY,
         f"{CONTRACT_ANALYSIS_PROMPT}\n\n{UNTRUSTED_TEXT_RULE}",
-        f"Analyze this contract:\n\n{chunk}",
+        json.dumps({"untrusted_contract_text": chunk}, ensure_ascii=False),
     )
     parsed = _parse_model_json(response or "")
     if parsed is None:
         logger.error("Failed to parse AI response as JSON")
         return {
-            "summary": (response or "")[:500] or "Analysis failed",
+            "summary": "Analysis failed",
             "riskLevel": "unknown",
             "error": "Could not parse structured analysis",
         }
@@ -286,20 +286,34 @@ async def analyze_contract(contract_text: str) -> Optional[Dict[str, Any]]:
         logger.error("OPENAI_API_KEY not configured")
         return None
 
-    chunks, coverage = chunk_plan(contract_text or "")
-    if not chunks:
+    text = contract_text or ""
+    spans = _windows(text, _CHUNK_CHARS, _CHUNK_OVERLAP)
+    limit = _max_chunks()
+    if len(spans) > limit:
+        spans = spans[:1] if limit == 1 else spans[: limit - 1] + spans[-1:]
+    if not spans:
         return None
 
     try:
         parts: List[dict] = []
-        for chunk in chunks:
-            part = await _analyze_chunk(chunk)
+        successful_spans = []
+        for start, end in spans:
+            part = await _analyze_chunk(text[start:end])
             if part:
                 parts.append(part)
+                if not part.get("error"):
+                    successful_spans.append((start, end))
     except Exception as exc:
         logger.error("AI analysis failed: %s", type(exc).__name__)
         return None
 
+    analyzed = _covered_characters(successful_spans)
+    coverage = {
+        "totalCharacters": len(text),
+        "analyzedCharacters": analyzed,
+        "chunksAnalyzed": len(successful_spans),
+        "partial": analyzed < len(text),
+    }
     usable = [part for part in parts if not part.get("error")]
     if not usable:
         failed = (
@@ -338,7 +352,14 @@ async def get_chat_response(contract_text: str, question: str, session_id: str) 
         response = await complete(
             OPENAI_API_KEY,
             f"{CHAT_SYSTEM_PROMPT}\n\n{UNTRUSTED_TEXT_RULE}",
-            f"Contract text:\n{context}{note}\n\nQuestion: {question}",
+            json.dumps(
+                {
+                    "untrusted_contract_text": context,
+                    "coverage_note": note,
+                    "question": question,
+                },
+                ensure_ascii=False,
+            ),
         )
         answer = response or "I couldn't generate a response. Please try again."
         if partial:
