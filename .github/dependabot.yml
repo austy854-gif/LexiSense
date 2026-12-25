@@ -57,6 +57,11 @@ updates:
     commit-message:
       prefix: "chore(deps)"
       include: "scope"
+    ignore:
+      # stripe 15+ objects are not dicts, which breaks the webhook handlers.
+      # Upgrade by hand: tests/unit/test_stripe_webhook_objects.py must pass.
+      - dependency-name: "stripe"
+        update-types: ["version-update:semver-major"]
     groups:
       backend-minor-patch:
         update-types:

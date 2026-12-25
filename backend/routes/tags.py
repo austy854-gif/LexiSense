@@ -1,8 +1,9 @@
-from fastapi import APIRouter, HTTPException, status, Depends
-from typing import List, Optional
+from fastapi import APIRouter, Body, HTTPException, status, Depends
+from typing import Annotated, List, Optional
 from datetime import datetime, timezone
 import logging
 
+from models.contract import MAX_TAGS, Tag
 from utils.auth import get_current_user
 from utils.policy import require_contract_write
 from routes.billing import assert_org_writable
@@ -34,7 +35,7 @@ async def list_organization_tags(current_user: dict = Depends(get_current_user))
 @router.post("/{contract_id}")
 async def add_tags(
     contract_id: str,
-    tags: List[str],
+    tags: Annotated[List[Tag], Body(max_length=MAX_TAGS)],
     current_user: dict = Depends(get_current_user),
 ):
     """Add tags to a contract."""
