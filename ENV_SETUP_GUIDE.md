@@ -11,7 +11,7 @@ This guide walks you through obtaining and configuring all required API keys and
 | `MONGO_URL` | MongoDB Atlas | ✅ Yes | Database connection |
 | `DB_NAME` | MongoDB | ✅ Yes | Database name |
 | `JWT_SECRET` | Local generation | ✅ Yes | JWT token signing |
-| `EMERGENT_LLM_KEY` | Emergent.sh | ✅ Yes | AI/LLM features |
+| `OPENAI_API_KEY` | OpenAI | ✅ Yes | AI/LLM features |
 | `RESEND_API_KEY` | Resend.com | ✅ Yes | Email sending |
 | `RESEND_FROM_EMAIL` | Your domain | ✅ Yes | Sender email address |
 | `CORS_ORIGINS` | Local config | ✅ Yes | Allowed frontend origins |
@@ -70,22 +70,23 @@ DB_NAME=lexisense
 
 ---
 
-## 2. Emergent LLM Key — REQUIRED
+## 2. OpenAI API Key — REQUIRED
 
-Emergent.sh provides the LLM API key for AI contract analysis features.
+Used for AI contract analysis and Q&A.
 
 ### Step-by-step
 
-1. Go to [https://emergent.sh](https://emergent.sh)
-2. **Sign up / Log in** with GitHub or email
-3. Navigate to **API Keys** section
-4. Click **Create New API Key**
-5. Name it: `LexiSense Production` (or `LexiSense Development`)
-6. Copy the key (starts with `emergent_`)
+1. Go to [https://platform.openai.com/api-keys](https://platform.openai.com/api-keys)
+2. **Sign up / Log in** and add billing
+3. Click **Create new secret key**, name it `LexiSense Production` (or `LexiSense Development`)
+4. Copy the key
 
 ### Set in `.env`
 ```bash
-EMERGENT_LLM_KEY=emergent_your-actual-key-here
+OPENAI_API_KEY=sk-your-actual-key-here
+# Optional
+# OPENAI_BASE_URL=https://your-openai-compatible-endpoint/v1
+# OPENAI_MODEL=gpt-5.2
 ```
 
 ---
@@ -438,9 +439,9 @@ ACCESS_TOKEN_EXPIRE_MINUTES=1440
 CORS_ORIGINS=http://localhost:3000,http://localhost:3001
 
 # ===========================================
-# AI / LLM (Emergent.sh)
+# AI / LLM (OpenAI)
 # ===========================================
-EMERGENT_LLM_KEY=emergent_your-actual-key
+OPENAI_API_KEY=sk-your-actual-key
 
 # ===========================================
 # EMAIL (Resend.com)
@@ -500,7 +501,7 @@ CORS_ORIGINS=http://localhost:3000,http://localhost:3001
 # ===========================================
 # AI / LLM
 # ===========================================
-EMERGENT_LLM_KEY=emergent_your-actual-key
+OPENAI_API_KEY=sk-your-actual-key
 
 # ===========================================
 # EMAIL (Resend)
@@ -574,8 +575,7 @@ Before deploying to production, verify:
 - Verify username/password in connection string
 - Ensure cluster is running (not paused)
 
-### Emergent LLM Key Invalid
-- Verify key starts with `emergent_`
+### OpenAI API Key Invalid
 - Check key hasn't been revoked/regenerated
 - Ensure account has credits/quota
 
@@ -617,7 +617,7 @@ Before deploying to production, verify:
 | Service | Signup / Dashboard | Docs |
 |---------|-------------------|------|
 | MongoDB Atlas | https://cloud.mongodb.com | https://www.mongodb.com/docs/atlas/ |
-| Emergent.sh | https://emergent.sh | https://docs.emergent.sh |
+| OpenAI | https://platform.openai.com | https://platform.openai.com/docs |
 | Resend | https://resend.com | https://resend.com/docs |
 | AWS S3 | https://aws.amazon.com/s3/ | https://docs.aws.amazon.com/s3/ |
 | Sentry | https://sentry.io | https://docs.sentry.io |

@@ -56,7 +56,7 @@ The following are deliberately **not** V1 requirements: OCR for scanned PDFs, an
 - Node.js 18+ and yarn
 - Python 3.13+
 - MongoDB (local or Atlas)
-- Emergent LLM Key (from [emergent.sh](https://emergent.sh))
+- OpenAI API key (from [platform.openai.com](https://platform.openai.com))
 - Resend API Key (from [resend.com](https://resend.com))
 
 ### 1. Backend Setup
@@ -102,7 +102,9 @@ yarn start
 | `MONGO_URL` | MongoDB connection string | Yes |
 | `DB_NAME` | Database name | Yes |
 | `JWT_SECRET` | Secret key for JWT tokens | Yes |
-| `EMERGENT_LLM_KEY` | Emergent LLM API key for AI features | Yes |
+| `OPENAI_API_KEY` | OpenAI API key for AI features | Yes |
+| `OPENAI_BASE_URL` | OpenAI-compatible endpoint | No |
+| `OPENAI_MODEL` | Model name (default `gpt-5.2`) | No |
 | `RESEND_API_KEY` | Resend API key for emails | Yes |
 | `RESEND_FROM_EMAIL` | Sender email address | Yes |
 | `CORS_ORIGINS` | Comma-separated allowed origins | Yes |

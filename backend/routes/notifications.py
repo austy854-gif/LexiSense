@@ -16,15 +16,24 @@ def init_db(database):
     db = database
 
 
+def _own(current_user: dict) -> dict:
+    """The caller's notifications in their current organization only."""
+    return {
+        "userId": current_user["sub"],
+        "organizationId": current_user["organizationId"],
+    }
+
+
 @router.get("", response_model=List[NotificationResponse])
 async def list_notifications(
     limit: int = 30,
     current_user: dict = Depends(get_current_user),
 ):
     """List notifications for the current user."""
+    limit = max(1, min(limit, 100))
     notifs = (
         await db.notifications.find(
-            {"userId": current_user["sub"]},
+            _own(current_user),
             {"_id": 0},
         )
         .sort("createdAt", -1)
@@ -51,7 +60,7 @@ async def list_notifications(
 async def unread_count(current_user: dict = Depends(get_current_user)):
     """Get count of unread notifications."""
     count = await db.notifications.count_documents(
-        {"userId": current_user["sub"], "isRead": False}
+        {**_own(current_user), "isRead": False}
     )
     return {"count": count}
 
@@ -63,7 +72,7 @@ async def mark_as_read(
 ):
     """Mark a notification as read."""
     await db.notifications.update_one(
-        {"id": notification_id, "userId": current_user["sub"]},
+        {"id": notification_id, **_own(current_user)},
         {"$set": {"isRead": True}},
     )
     return {"message": "Marked as read"}
@@ -73,7 +82,7 @@ async def mark_as_read(
 async def mark_all_read(current_user: dict = Depends(get_current_user)):
     """Mark all notifications as read."""
     await db.notifications.update_many(
-        {"userId": current_user["sub"], "isRead": False},
+        {**_own(current_user), "isRead": False},
         {"$set": {"isRead": True}},
     )
     return {"message": "All marked as read"}

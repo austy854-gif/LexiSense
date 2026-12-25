@@ -22,7 +22,7 @@ export MAX_UPLOAD_MB=10
 # would otherwise refill them from a local backend/.env (real S3 bucket
 # bootstrap, a Redis URL that keeps /ready at 503, ...). Empty counts as unset
 # everywhere the backend reads them.
-for var in DATABASE_URL EMERGENT_LLM_KEY RESEND_API_KEY AWS_ACCESS_KEY_ID \
+for var in DATABASE_URL OPENAI_API_KEY RESEND_API_KEY AWS_ACCESS_KEY_ID \
   AWS_SECRET_ACCESS_KEY AWS_S3_BUCKET S3_BUCKET_NAME STRIPE_SECRET_KEY \
   STRIPE_WEBHOOK_SECRET REDIS_URL RATE_LIMIT_REDIS_URL CELERY_BROKER_URL \
   CELERY_RESULT_BACKEND SENTRY_DSN; do

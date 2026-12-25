@@ -26,7 +26,7 @@ env:
   JWT_ALGORITHM: HS256
   ACCESS_TOKEN_EXPIRE_MINUTES: 1440
   CORS_ORIGINS: http://localhost:3000
-  EMERGENT_LLM_KEY: ${{ secrets.EMERGENT_LLM_KEY }}
+  OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
   RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
   RESEND_FROM_EMAIL: LexiSense <test@lexisense.dev>
   AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
@@ -59,15 +59,7 @@ jobs:
           python -m venv venv
           source venv/bin/activate
           pip install --upgrade pip
-          # emergentintegrations is only published on the Emergent index,
-          # so the default PyPI index alone cannot resolve requirements.txt.
-          grep -v '^litellm==' requirements.txt | tr -d '\r' > /tmp/requirements-without-litellm.txt
-          pip install -r /tmp/requirements-without-litellm.txt
-          # litellm 1.105.1 caps filelock at <4. filelock 4.2.1 fixes CVE-2026-112940 on Python 3.13.
-          # Install litellm without deps so it cannot replace that pin. Do not move litellm to 1.107.0.
-          pip install --no-deps "$(grep '^litellm==' requirements.txt | tr -d '\r')"
-          # emergentintegrations pins old litellm/openai; install without deps (matches Dockerfile).
-          pip install --no-deps --require-hashes --extra-index-url https://d33sy5i8bnduwe.cloudfront.net/simple/ -r requirements-emergent.txt
+          pip install -r requirements.txt
           pip install flake8 black mypy
       - name: Lint with flake8
         run: |
@@ -120,17 +112,10 @@ jobs:
           python -m venv venv
           source venv/bin/activate
           pip install --upgrade pip
-          # emergentintegrations is only published on the Emergent index.
-          grep -v '^litellm==' requirements.txt | tr -d '\r' > /tmp/requirements-without-litellm.txt
-          pip install -r /tmp/requirements-without-litellm.txt
-          # litellm 1.105.1 caps filelock at <4. filelock 4.2.1 fixes CVE-2026-112940 on Python 3.13.
-          # Install litellm without deps so it cannot replace that pin. Do not move litellm to 1.107.0.
-          pip install --no-deps "$(grep '^litellm==' requirements.txt | tr -d '\r')"
-          # emergentintegrations pins old litellm/openai; install without deps (matches Dockerfile).
-          pip install --no-deps --require-hashes --extra-index-url https://d33sy5i8bnduwe.cloudfront.net/simple/ -r requirements-emergent.txt
+          pip install -r requirements.txt
       - name: Run tests
         # These are live-API integration tests: they issue real HTTP requests
-        # against a running service and need EMERGENT_LLM_KEY / S3 credentials.
+        # against a running service and need OPENAI_API_KEY / S3 credentials.
         # They cannot pass in CI without that service, so the step is gated on
         # the opt-in repository variable RUN_INTEGRATION_TESTS and is
         # non-blocking (continue-on-error) so it never fails the pipeline.
@@ -192,15 +177,8 @@ jobs:
           python -m venv venv
           source venv/bin/activate
           pip install --upgrade pip
-          # emergentintegrations is only published on the Emergent index.
-          grep -v '^litellm==' requirements.txt | tr -d '\r' > /tmp/requirements-without-litellm.txt
-          pip install -r /tmp/requirements-without-litellm.txt
-          # litellm 1.105.1 caps filelock at <4. filelock 4.2.1 fixes CVE-2026-112940 on Python 3.13.
-          # Install litellm without deps so it cannot replace that pin. Do not move litellm to 1.107.0.
-          pip install --no-deps "$(grep '^litellm==' requirements.txt | tr -d '\r')"
-          # emergentintegrations pins old litellm/openai; install without deps (matches Dockerfile).
-          pip install --no-deps --require-hashes --extra-index-url https://d33sy5i8bnduwe.cloudfront.net/simple/ -r requirements-emergent.txt
-          pip install --extra-index-url https://d33sy5i8bnduwe.cloudfront.net/simple/ -r requirements-test.txt
+          pip install -r requirements.txt
+          pip install -r requirements-test.txt
       - name: Run unit tests
         run: |
           source venv/bin/activate
@@ -305,7 +283,7 @@ jobs:
     # (or be able to reach) real AI, email or storage. start-backend.sh unsets
     # them too.
     env:
-      EMERGENT_LLM_KEY: ''
+      OPENAI_API_KEY: ''
       RESEND_API_KEY: ''
       AWS_ACCESS_KEY_ID: ''
       AWS_SECRET_ACCESS_KEY: ''
@@ -335,11 +313,7 @@ jobs:
           python -m venv venv
           source venv/bin/activate
           pip install --upgrade pip
-          # Same install as backend-test (see the comments there).
-          grep -v '^litellm==' requirements.txt | tr -d '\r' > /tmp/requirements-without-litellm.txt
-          pip install -r /tmp/requirements-without-litellm.txt
-          pip install --no-deps "$(grep '^litellm==' requirements.txt | tr -d '\r')"
-          pip install --no-deps --require-hashes --extra-index-url https://d33sy5i8bnduwe.cloudfront.net/simple/ -r requirements-emergent.txt
+          pip install -r requirements.txt
       - name: Download frontend build
         # Built by frontend-lint with REACT_APP_BACKEND_URL=http://localhost:8000;
         # the backend serves it on :8000, so the browser stays same-origin.

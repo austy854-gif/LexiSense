@@ -165,7 +165,11 @@ def get_email_template(template_type: str, data: dict) -> tuple[str, str]:
             if days_remaining <= 7
             else "#f59e0b" if days_remaining <= 14 else "#22c55e"
         )
-        subject = f"⚠️ Contract Expiring Soon: {data.get('contract_title', 'Contract')}"
+        # Titles and counterparties come from uploads and AI output.
+        title = data.get("contract_title") or "Untitled Contract"
+        counterparty = data.get("counterparty") or "Not specified"
+        expiry_date = data.get("expiry_date") or "Unknown"
+        subject = f"⚠️ Contract Expiring Soon: {_one_line(title)}"
         html = f"""
         <!DOCTYPE html>
         <html>
@@ -195,11 +199,11 @@ def get_email_template(template_type: str, data: dict) -> tuple[str, str]:
                                         <tr>
                                             <td>
                                                 <p style="margin: 0 0 10px; color: #9ca3af; font-size: 13px;">CONTRACT</p>
-                                                <p style="margin: 0 0 15px; color: #f3f4f6; font-size: 18px; font-weight: 600;">{data.get('contract_title', 'Untitled Contract')}</p>
+                                                <p style="margin: 0 0 15px; color: #f3f4f6; font-size: 18px; font-weight: 600;">{html_lib.escape(str(title))}</p>
                                                 <p style="margin: 0 0 5px; color: #9ca3af; font-size: 13px;">COUNTERPARTY</p>
-                                                <p style="margin: 0 0 15px; color: #d1d5db; font-size: 15px;">{data.get('counterparty', 'Not specified')}</p>
+                                                <p style="margin: 0 0 15px; color: #d1d5db; font-size: 15px;">{html_lib.escape(str(counterparty))}</p>
                                                 <p style="margin: 0 0 5px; color: #9ca3af; font-size: 13px;">EXPIRY DATE</p>
-                                                <p style="margin: 0; color: {urgency_color}; font-size: 15px; font-weight: 600;">{data.get('expiry_date', 'Unknown')}</p>
+                                                <p style="margin: 0; color: {urgency_color}; font-size: 15px; font-weight: 600;">{html_lib.escape(str(expiry_date))}</p>
                                             </td>
                                         </tr>
                                     </table>
@@ -231,9 +235,8 @@ def get_email_template(template_type: str, data: dict) -> tuple[str, str]:
         """
     else:
         subject = "LexiSense Notification"
-        html = (
-            f"<p>{data.get('message', 'You have a notification from LexiSense.')}</p>"
-        )
+        message = data.get("message") or "You have a notification from LexiSense."
+        html = f"<p>{html_lib.escape(str(message))}</p>"
 
     return subject, html
 

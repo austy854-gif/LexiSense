@@ -2,6 +2,7 @@ import io
 import logging
 from datetime import datetime
 from typing import Dict, Any, List
+from xml.sax.saxutils import escape
 from reportlab.lib.pagesizes import letter, A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch
@@ -31,6 +32,20 @@ def get_risk_color(risk_level: str) -> HexColor:
     """Get color based on risk level."""
     colors = {"high": RED_COLOR, "medium": YELLOW_COLOR, "low": GREEN_COLOR}
     return colors.get(risk_level, GRAY_COLOR)
+
+
+def _markup_safe(value: Any) -> str:
+    """Text that is safe to put inside a ``Paragraph``.
+
+    ``Paragraph`` parses its input as markup, including ``<img src=...>``, which
+    reads local files and URLs. Titles and AI output are user-influenced, so
+    every dynamic value goes through here.
+    """
+    if value is None:
+        return ""
+    if isinstance(value, dict):
+        value = ", ".join(f"{key}: {item}" for key, item in value.items())
+    return escape(str(value))
 
 
 def generate_contract_pdf(contract: Dict[str, Any]) -> bytes:
@@ -87,7 +102,10 @@ def generate_contract_pdf(contract: Dict[str, Any]) -> bytes:
 
     # Contract Title
     story.append(
-        Paragraph(contract.get("title", "Untitled Contract"), styles["Heading1"])
+        Paragraph(
+            _markup_safe(contract.get("title") or "Untitled Contract"),
+            styles["Heading1"],
+        )
     )
     story.append(Spacer(1, 10))
 
@@ -152,32 +170,36 @@ def generate_contract_pdf(contract: Dict[str, Any]) -> bytes:
         # Summary
         if analysis.get("summary"):
             story.append(Paragraph("Summary", label_style))
-            story.append(Paragraph(analysis["summary"], body_style))
+            story.append(Paragraph(_markup_safe(analysis["summary"]), body_style))
             story.append(Spacer(1, 15))
 
         # Parties
         if analysis.get("parties"):
             story.append(Paragraph("Parties Involved", label_style))
             for party in analysis["parties"]:
-                story.append(Paragraph(f"• {party}", body_style))
+                story.append(Paragraph(f"• {_markup_safe(party)}", body_style))
             story.append(Spacer(1, 15))
 
         # Key Terms
         if analysis.get("keyTerms"):
             story.append(Paragraph("Key Terms", label_style))
             for term in analysis["keyTerms"]:
-                story.append(Paragraph(f"• {term}", body_style))
+                story.append(Paragraph(f"• {_markup_safe(term)}", body_style))
             story.append(Spacer(1, 15))
 
         # Risks
         if analysis.get("risks"):
             story.append(Paragraph("Identified Risks", label_style))
             for risk in analysis["risks"]:
-                risk_text = risk.get("risk", "Unknown risk")
-                severity = risk.get("severity", "unknown")
-                recommendation = risk.get("recommendation", "")
+                if not isinstance(risk, dict):
+                    risk = {"risk": risk}
+                risk_text = _markup_safe(risk.get("risk") or "Unknown risk")
+                severity = str(risk.get("severity") or "unknown").upper()
+                recommendation = _markup_safe(risk.get("recommendation"))
                 story.append(
-                    Paragraph(f"• <b>[{severity.upper()}]</b> {risk_text}", body_style)
+                    Paragraph(
+                        f"• <b>[{_markup_safe(severity)}]</b> {risk_text}", body_style
+                    )
                 )
                 if recommendation:
                     story.append(
@@ -191,7 +213,7 @@ def generate_contract_pdf(contract: Dict[str, Any]) -> bytes:
         if analysis.get("recommendations"):
             story.append(Paragraph("Recommendations", label_style))
             for rec in analysis["recommendations"]:
-                story.append(Paragraph(f"• {rec}", body_style))
+                story.append(Paragraph(f"• {_markup_safe(rec)}", body_style))
 
     # Footer
     story.append(Spacer(1, 40))

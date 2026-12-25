@@ -117,7 +117,7 @@ export const dashboardAPI = {
 export const alertsAPI = {
   getSettings: () => api.get('/alerts/settings'),
   updateSettings: (alertDays, emailEnabled) => 
-    api.put('/alerts/settings', null, { params: { alertDays, emailEnabled } }),
+    api.put('/alerts/settings', { alertDays, emailEnabled }),
   getExpiring: (days = 30) => api.get('/alerts/expiring', { params: { days } }),
   checkAndSend: () => api.post('/alerts/check-and-send'),
   getHistory: (limit = 50) => api.get('/alerts/history', { params: { limit } }),

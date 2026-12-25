@@ -333,7 +333,7 @@ class TestAlerts:
         response = requests.put(
             f"{BASE_URL}/api/alerts/settings",
             headers=auth_headers,
-            params={"alertDays": [30, 14, 7], "emailEnabled": True},
+            json={"alertDays": [30, 14, 7], "emailEnabled": True},
         )
         # May be 200 or 403 depending on role
         assert response.status_code in [200, 403]
