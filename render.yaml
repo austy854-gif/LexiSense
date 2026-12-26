@@ -1,0 +1,38 @@
+# Render Blueprint for LexiSense.
+#
+# One web service built from the root Dockerfile: the React build is compiled in
+# stage 1 and served by the FastAPI app in stage 2, so the browser and the API
+# share one origin and there is only one URL to deploy.
+#
+# Deploy: Render Dashboard -> New -> Blueprint -> pick this repo -> Apply.
+# Only the three values below are needed to boot. Add the rest afterwards in
+# the service's Environment tab (no rebuild needed):
+#   APP_URL            your service URL, e.g. https://lexisense.onrender.com
+#                      (invite and password-reset email links are built from it)
+#   OPENAI_API_KEY     turns on contract analysis and chat
+#   RESEND_API_KEY     turns on invites, password reset and alerts
+#   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_S3_BUCKET, AWS_REGION
+#                      turn on contract file uploads
+#   SENTRY_DSN         turns on error reporting (optional)
+
+services:
+  - type: web
+    name: lexisense
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    # starter = 2 GB, no spin-down. `free` (512 MB) sleeps after 15 minutes.
+    plan: starter
+    region: oregon
+    healthCheckPath: /api/v1/health
+    envVars:
+      # Full mongodb+srv:// URI from MongoDB Atlas, e.g.
+      # mongodb+srv://USER:PASSWORD@host/lexisense?retryWrites=true&w=majority
+      # The database name in the URI is used unless DB_NAME is set.
+      - key: DATABASE_URL
+        sync: false
+      # Render generates a 64-character secret. Rotating it signs everyone out.
+      - key: JWT_SECRET
+        generateValue: true
+      # Turns on the weak-JWT_SECRET guard in utils/auth.py.
+      - key: ENVIRONMENT
+        value: production
