@@ -1,8 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="LexiSense app icon">
   <title>LexiSense</title>
-  <style>.t{fill:#111111}.p{fill:#FFFFFF}.k{stroke:#B0080A}
-  @media (prefers-color-scheme: dark) { .t{fill:#F4F4F5} .p{fill:#0E0E10} .k{stroke:#E0464A} }</style>
-  <rect width="512" height="512" rx="96" class="t"/>
-  <path d="M104.0 116.0 Q104.0 80.0 140.0 80.0 L310.0 80.0 Q320.0 80.0 327.1 87.1 L400.9 160.9 Q408.0 168.0 408.0 178.0 L408.0 396.0 Q408.0 432.0 372.0 432.0 L140.0 432.0 Q104.0 432.0 104.0 396.0 Z" class="p"/>
-  <path d="M176 284 L236 344 L340 232" fill="none" class="k" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect width="512" height="512" rx="112" fill="#111111"/>
+  <g transform="translate(133.17 116.00) scale(0.66038)"><g transform="translate(-70 -24)"><path d="M70 240 L70 392 A56 56 0 0 0 126 448 L386 448 A56 56 0 0 0 386 336 L182 336 L182 240 A56 56 0 0 0 70 240 Z" fill="#F4F4F5"/><path d="M89 24 L163 24 Q178 24 178 39 L178 154 Q178 160 172.5 156.4 L128.5 125.4 Q126 123.6 123.5 125.4 L79.5 156.4 Q74 160 74 154 L74 39 Q74 24 89 24 Z" fill="#E0464A"/></g></g>
 </svg>
