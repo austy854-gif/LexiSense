@@ -1,0 +1,92 @@
+# Render Blueprint for the LexiSense first launch.
+#
+# How to use it:
+#   1. Render dashboard -> New -> Blueprint -> pick the LexiSense repo.
+#   2. Render reads this file and creates the backend web service and Key Value.
+#   3. Every env var marked `sync: false` is prompted for in the dashboard.
+#      Fill it before the first deploy. See docs/ops/production-hosting-setup.md.
+#
+# The frontend is deployed separately on Vercel (frontend/vercel.json).
+# MongoDB is MongoDB Atlas, not a Render database.
+#
+# Only what the first launch needs is here. Stripe, Sentry and the Celery
+# worker are added in later steps (see the runbook).
+
+services:
+  - type: web
+    name: lexisense-backend
+    runtime: docker
+    # Build context is the backend only. The Dockerfile path is from the repo
+    # root (Render resolves dockerfilePath against the repo root, not the
+    # context), so it must include the `backend/` prefix.
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    region: oregon
+    plan: starter
+    healthCheckPath: /api/v1/health
+    # CI deploys it after the tests pass (deploy-backend job).
+    autoDeployTrigger: off
+    envVars:
+      # Render routes traffic to the port in PORT. The Dockerfile binds 8000,
+      # so PORT must be 8000 (Render's default is 10000).
+      - key: PORT
+        value: "8000"
+
+      # --- Database (MongoDB Atlas) ---
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_NAME
+        value: lexisense
+
+      # --- Auth ---
+      # Render generates a strong random value; it is never written to a file.
+      - key: JWT_SECRET
+        generateValue: true
+
+      # --- Runtime ---
+      # production turns on the strict checks (JWT length, non-empty CORS).
+      - key: ENVIRONMENT
+        value: production
+
+      # --- Public URLs (set after the Vercel domain exists) ---
+      - key: APP_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+
+      # --- AI ---
+      - key: OPENAI_API_KEY
+        sync: false
+
+      # --- Email (Resend): invites and password resets ---
+      - key: RESEND_API_KEY
+        sync: false
+      - key: SENDER_EMAIL
+        sync: false
+
+      # --- Object storage (S3): contract uploads ---
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: AWS_S3_BUCKET
+        sync: false
+      # Must match the bucket's region. Change this if your bucket is not here.
+      - key: AWS_REGION
+        value: us-east-1
+
+      # --- Redis: shared rate limits across the 2 gunicorn workers ---
+      - key: REDIS_URL
+        fromService:
+          name: lexisense-redis
+          type: redis
+          property: connectionString
+
+  - type: redis
+    name: lexisense-redis
+    # Free is 25 MB and in memory only: enough for rate-limit keys. Move to
+    # `256mb` if you need it to survive restarts.
+    plan: free
+    region: oregon
+    ipAllowList: [] # internal connections only
+    maxmemoryPolicy: noeviction
