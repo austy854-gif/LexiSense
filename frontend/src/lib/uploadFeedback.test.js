@@ -98,4 +98,11 @@ describe('risk in upload feedback', () => {
       message: '3 contracts uploaded. 2 high or critical risk.',
     });
   });
+
+  test('risk is still reported when some files failed', () => {
+    const results = { successful: [{ riskLevel: 'critical' }], failed: [{ error: 'x' }] };
+    expect(bulkUploadFeedback({ successful: 1, failed: 1, results }).message).toBe(
+      "1 uploaded, 1 didn't. 1 high or critical risk. Check each is a PDF or .txt file under 10 MB.",
+    );
+  });
 });

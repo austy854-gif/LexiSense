@@ -47,10 +47,10 @@ function count(value) {
 export function bulkUploadFeedback(data) {
   const successful = count(data && data.successful);
   const failed = count(data && data.failed);
+  const uploaded = (data && data.results && data.results.successful) || [];
+  const elevated = uploaded.filter((c) => ['high', 'critical'].includes(toRiskLevel(c && c.riskLevel))).length;
 
   if (successful > 0 && failed === 0) {
-    const uploaded = (data.results && data.results.successful) || [];
-    const elevated = uploaded.filter((c) => ['high', 'critical'].includes(toRiskLevel(c && c.riskLevel))).length;
     if (elevated > 0) {
       return {
         type: 'warning',
@@ -78,6 +78,6 @@ export function bulkUploadFeedback(data) {
 
   return {
     type: 'warning',
-    message: `${successful} uploaded, ${failed} didn't. Check each is a PDF or .txt file under 10 MB.`,
+    message: `${successful} uploaded, ${failed} didn't.${elevated > 0 ? ` ${elevated} high or critical risk.` : ''} Check each is a PDF or .txt file under 10 MB.`,
   };
 }

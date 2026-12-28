@@ -48,7 +48,7 @@ from services.storage_service import (
 )
 from services.pdf_service import FileRejected, extract_text_from_file
 from services.audit_service import log_action
-from utils.contract_fields import fields_from_analysis
+from utils.contract_fields import RISK_RANK, fields_from_analysis
 from utils.uploads import UploadRejected, attachment_filename, validate_upload
 from utils.upload_limits import (
     BULK_MAX_FILES,
@@ -150,6 +150,11 @@ async def _assess_risk(text, ai_analysis, known_level=None):
     except Exception:
         logger.exception("Clause risk scan failed")
         return known_level or _analysis_columns(ai_analysis)["riskLevel"], None
+    finally:
+        # The model's raw list is unchecked. Only flags whose quote was found in
+        # the document (riskAssessment.flags) are stored or returned.
+        if isinstance(ai_analysis, dict):
+            ai_analysis.pop("highLiabilityClauses", None)
 
 
 async def _read_contract_file(filename: str, file_content: bytes):
@@ -202,6 +207,18 @@ def _public_analysis_error(stored: Optional[str]) -> Optional[str]:
     if stored.startswith("AI analysis unavailable"):
         return ANALYSIS_UNAVAILABLE_MESSAGE
     return ANALYSIS_FAILED_MESSAGE
+
+
+#: 1 (low) to 4 (critical), 0 when the contract was never assessed.
+_RISK_RANK_EXPR: dict = {
+    "$switch": {
+        "branches": [
+            {"case": {"$eq": ["$riskLevel", level]}, "then": rank}
+            for level, rank in RISK_RANK.items()
+        ],
+        "default": 0,
+    }
+}
 
 
 def _escape_regex(value: str) -> str:
@@ -302,19 +319,36 @@ async def list_contracts(
         if sort_by in ["createdAt", "title", "expiryDate", "riskLevel"]
         else "createdAt"
     )
-    if sort_field == "riskLevel":
-        # By severity: the level names sort alphabetically (critical, high, low).
-        sort_field = "riskAssessment.score"
 
     total = await db.contracts.count_documents(query)
 
-    contracts = (
-        await db.contracts.find(query, {"_id": 0, "originalText": 0})
-        .sort(sort_field, sort_direction)
-        .skip(offset)
-        .limit(limit)
-        .to_list(limit)
-    )
+    if sort_field == "riskLevel":
+        # By severity, then score. The level names would sort alphabetically, and
+        # some contracts have a level but no score.
+        contracts = await db.contracts.aggregate(
+            [
+                {"$match": query},
+                {"$project": {"_id": 0, "originalText": 0}},
+                {"$addFields": {"_rank": _RISK_RANK_EXPR}},
+                {
+                    "$sort": {
+                        "_rank": sort_direction,
+                        "riskAssessment.score": sort_direction,
+                        "id": 1,
+                    }
+                },
+                {"$skip": offset},
+                {"$limit": limit},
+            ]
+        ).to_list(limit)
+    else:
+        contracts = (
+            await db.contracts.find(query, {"_id": 0, "originalText": 0})
+            .sort(sort_field, sort_direction)
+            .skip(offset)
+            .limit(limit)
+            .to_list(limit)
+        )
 
     response.headers["X-Total-Count"] = str(total)
     response.headers["X-Page-Limit"] = str(limit)

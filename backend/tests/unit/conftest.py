@@ -105,6 +105,18 @@ def _reset_rate_limiters():
         limiter.reset()
 
 
+@pytest.fixture(autouse=True)
+def _token_only_auth(monkeypatch):
+    """Start every test with no identity store wired into ``utils.auth``.
+
+    Importing ``server`` points it at a real Mongo client for the rest of the
+    process, so later tests passed or failed depending on the order they ran in.
+    """
+    from utils import auth as auth_module
+
+    monkeypatch.setattr(auth_module, "_users_collection", None)
+
+
 @pytest.fixture
 def db():
     """A fresh in-memory MongoDB database for every test."""

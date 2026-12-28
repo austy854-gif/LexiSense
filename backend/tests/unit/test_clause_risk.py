@@ -278,3 +278,84 @@ def test_hostile_text_does_not_blow_up(unit):
     started = time.perf_counter()
     scan_clauses(unit * (300_000 // len(unit)))
     assert time.perf_counter() - started < 5
+
+
+# --- Review findings ------------------------------------------------------
+
+
+def test_mentioning_fraud_does_not_hide_unlimited_liability():
+    text = "Supplier's liability for all claims, including fraud, is unlimited."
+    assert rules(text + CAP) == {"unlimited_liability": "critical"}
+    standard = "Supplier's liability for death, personal injury or fraud is unlimited."
+    assert rules(standard + CAP) == {}
+
+
+def test_noncancellable_without_a_hyphen_is_flagged():
+    text = "This Agreement is noncancellable by the Customer."
+    assert rules(text) == {"no_termination_right": "high"}
+
+
+@pytest.mark.parametrize("worst_at", [0, 3])
+def test_level_does_not_depend_on_clause_order(worst_at):
+    clauses = [
+        f"Each party shall indemnify the other for item {i} under an uncapped indemnity."
+        for i in range(3)
+    ]
+    clauses.insert(
+        worst_at, "Supplier shall indemnify Customer under an uncapped indemnity."
+    )
+    result = assess_risk(" ".join(clauses) + CAP)
+    assert result["level"] == "high"
+    assert len(result["flags"]) == 3
+
+
+def test_a_mutual_right_cancels_the_matching_one_sided_right():
+    one_sided = "Client may terminate this Agreement for convenience on 30 days notice."
+    mutual = (
+        " Either party may terminate this Agreement for convenience on 30 days notice."
+    )
+    assert rules(one_sided + mutual) == {}
+    # Leaving with no notice is still more than the mutual right gives.
+    no_notice = "Client may terminate this Agreement for convenience."
+    assert rules(no_notice + mutual) == {"one_way_termination": "high"}
+    # A mutual right to leave for breach is not a right to leave at will.
+    for_breach = " Either party may terminate this Agreement on notice of a breach."
+    assert rules(one_sided + for_breach) == {"one_way_termination": "medium"}
+
+
+def test_ai_quote_must_match_to_the_end():
+    real = "The Agency makes the Client whole for every loss " + "and cost " * 60
+    invented = real + "and forfeits its whole business to the Client"
+    assert assess_risk(real, _ai(quote=invented))["flags"] == []
+    kept = assess_risk(real, _ai(quote=real))["flags"]
+    assert len(kept) == 1 and len(kept[0]["excerpt"]) <= 401
+
+
+def test_ai_can_raise_the_severity_of_a_rule_flag():
+    text = "Vendor shall indemnify Customer from claims arising out of Vendor's breach."
+    assert assess_risk(text + CAP)["level"] == "medium"
+    result = assess_risk(text + CAP, _ai(quote=text, severity="critical"))
+    assert result["level"] == "critical"
+    assert [(f["source"], f["severity"]) for f in result["flags"]] == [
+        ("rule", "critical")
+    ]
+
+
+def test_overlapping_quotes_count_as_one_clause():
+    text = (
+        "The Agency makes the Client whole for every loss resulting from the services "
+        "and all expenses incurred by the Client following the work"
+    )
+    quotes = [text[:78], text[33:108], text[62:]]
+    clause = _ai()["highLiabilityClauses"][0]
+    for categories in (
+        [INDEMNIFICATION] * 3,
+        [INDEMNIFICATION, TERMINATION, UNCAPPED_LIABILITY],
+    ):
+        clauses = [
+            {**clause, "quote": q, "category": c} for q, c in zip(quotes, categories)
+        ]
+        result = assess_risk(
+            text, {"riskLevel": "low", "highLiabilityClauses": clauses}
+        )
+        assert result["level"] == "high"

@@ -75,6 +75,29 @@ async def test_upload_flags_clauses_with_or_without_the_ai(
     assert fetched.json()["riskAssessment"] == body["riskAssessment"]
 
 
+async def test_unchecked_ai_clauses_are_not_stored_or_returned(
+    client, db, pipeline, admin
+):
+    invented = {
+        "category": "uncapped_liability",
+        "quote": "The Supplier forfeits its entire business to the Customer",
+        "severity": "critical",
+    }
+    pipeline(
+        {
+            "summary": "ok",
+            "riskLevel": "low",
+            "dates": {},
+            "highLiabilityClauses": [invented],
+        }
+    )
+    body = await _upload(client, admin, "The Studio delivers design work each month.")
+    assert body["riskAssessment"]["flags"] == []
+    assert "highLiabilityClauses" not in body["aiAnalysis"]
+    stored = await db.contracts.find_one({"id": body["id"]})
+    assert "highLiabilityClauses" not in stored["aiAnalysis"]
+
+
 async def test_unreviewed_contract_without_flags_is_not_called_low(
     client, pipeline, admin
 ):
@@ -120,6 +143,11 @@ async def test_list_filters_critical_and_sorts_by_severity(client, db, admin, or
                 riskAssessment={"level": level, "score": score, "flags": []},
             )
         )
+    # A level with no score (no stored text to scan) still ranks by its level.
+    await db.contracts.insert_one(
+        make_contract(org_id, admin["id"], title="high-unscored", riskLevel="high")
+    )
+    await db.contracts.insert_one(make_contract(org_id, admin["id"], title="none"))
     headers = auth_headers(admin)
     only = await client.get(
         f"{API_PREFIX}/contracts", params={"risk_level": "critical"}, headers=headers
@@ -128,7 +156,14 @@ async def test_list_filters_critical_and_sorts_by_severity(client, db, admin, or
     ranked = await client.get(
         f"{API_PREFIX}/contracts", params={"sort_by": "riskLevel"}, headers=headers
     )
-    assert [c["title"] for c in ranked.json()] == ["critical", "high", "medium", "low"]
+    assert [c["title"] for c in ranked.json()] == [
+        "critical",
+        "high",
+        "high-unscored",
+        "medium",
+        "low",
+        "none",
+    ]
 
 
 async def test_restoring_an_old_version_rescores_it(client, db, pipeline, admin):

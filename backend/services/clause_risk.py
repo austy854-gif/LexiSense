@@ -180,9 +180,10 @@ _NOT_UNLIMITED = _rx(
 )
 # "Nothing in this agreement limits liability for death or fraud" is standard.
 _STATUTORY = r"(?:death|personal\s+injury|bodily\s+injury|fraud|gross\s+negligence|wil+ful|intentional|cannot\s+be\s+(?:limited|excluded))"
+# "including fraud" widens a clause rather than limiting it, so it never counts.
 _STANDARD_CARVE_OUT = _rx(
-    r"(?:\bnothing\s+in\b|\bneither\s+party\b|\bnot\s+(?:exclude|limit)\b|\bliabilit\w*\s+for\b).{0,200}?"
-    + _STATUTORY
+    r"(?:\bnothing\s+in\b|\bneither\s+party\b|\bnot\s+(?:exclude|limit)\b|\bliabilit\w*\s+for\s+(?!all\b))"
+    r"(?:(?!\binclud).){0,200}?" + _STATUTORY
 )
 _SCOPED_LIABILITY = _rx(r"\bliabilit\w*\s+(?:for|under)\s+(?!any\b|all\b|this\b)")
 _CAP = _rx(
@@ -314,12 +315,12 @@ def _check_indemnity(sentence: str) -> Optional[Match]:
 
 
 def _check_termination(sentence: str) -> Optional[Match]:
-    if not _TERMINATE.search(sentence):
-        return None
-    hit = _PENALTY.search(sentence)
-    if hit and not _NO_PENALTY.search(sentence):
-        return "termination_penalty", "high", hit.start()
     hit = _WAIVES_EXIT.search(sentence)
+    if not hit and not _TERMINATE.search(sentence):
+        return None
+    penalty = _PENALTY.search(sentence)
+    if penalty and not _NO_PENALTY.search(sentence):
+        return "termination_penalty", "high", penalty.start()
     if not hit and not _EXIT_EXCEPTION.search(sentence):
         hit = _CANNOT_TERMINATE.search(sentence)
     if hit:
@@ -340,6 +341,23 @@ def _check_termination(sentence: str) -> Optional[Match]:
     return None
 
 
+def _mutual_exit(sentence: str) -> Optional[str]:
+    """The mildest one-sided right that a mutual right to leave cancels out.
+
+    ``"high"`` when both sides may leave with no notice period, ``"medium"``
+    when both must give notice, ``None`` when the sentence is not such a right.
+    """
+    if not _MAY_TERMINATE.search(sentence):
+        return None
+    if _holder(_TERMINATOR, sentence) != "mutual":
+        return None
+    at_will = bool(_AT_WILL.search(sentence))
+    noticed = bool(_NOTICE.search(sentence))
+    if not (at_will or noticed) or (_CAUSE.search(sentence) and not at_will):
+        return None
+    return "medium" if noticed else "high"
+
+
 def _flag(rule_id: str, severity: str, excerpt: str) -> Dict[str, Any]:
     rule = RULES[rule_id]
     return {
@@ -358,21 +376,31 @@ def scan_clauses(text: Optional[str]) -> List[Dict[str, Any]]:
     """Flag high-liability clauses in the full contract text, worst first."""
     found: List[Dict[str, Any]] = []
     seen = set()
-    per_rule: Dict[str, int] = {}
+    per_rule: Dict[str, List[Dict[str, Any]]] = {}
 
     def add(rule_id: str, severity: str, sentence: str, at: int = 0) -> None:
         excerpt = _excerpt(sentence, at) if sentence else ""
         key = (RULES[rule_id].category, excerpt.lower())
-        if key in seen or per_rule.get(rule_id, 0) >= MAX_FLAGS_PER_RULE:
+        if key in seen:
             return
+        flag = _flag(rule_id, severity, excerpt)
+        kept = per_rule.setdefault(rule_id, [])
+        if len(kept) >= MAX_FLAGS_PER_RULE:
+            # Keep the worst matches, so the level never depends on clause order.
+            mildest = min(kept, key=lambda f: RISK_RANK[f["severity"]])
+            if RISK_RANK[severity] <= RISK_RANK[mildest["severity"]]:
+                return
+            kept.remove(mildest)
+            found.remove(mildest)
         seen.add(key)
-        per_rule[rule_id] = per_rule.get(rule_id, 0) + 1
-        found.append(_flag(rule_id, severity, excerpt))
+        kept.append(flag)
+        found.append(flag)
 
     has_cap = False
     has_liability_topic = False
     indemnitors: Dict[str, str] = {}
     at_will_holders = set()
+    mutual_exits = set()
     one_way: List[Tuple[str, str, int, Optional[str]]] = []
 
     for sentence in _sentences(text or ""):
@@ -388,6 +416,9 @@ def scan_clauses(text: Optional[str]) -> List[Dict[str, Any]]:
                 holder = _holder(_INDEMNITOR, sentence)
                 if holder:
                     indemnitors.setdefault(holder, sentence)
+        mutual_exit = _mutual_exit(sentence)
+        if mutual_exit:
+            mutual_exits.add(mutual_exit)
         match = _check_termination(sentence)
         if match and match[0] == "one_way_termination":
             holder = _holder(_TERMINATOR, sentence)
@@ -400,6 +431,8 @@ def scan_clauses(text: Optional[str]) -> List[Dict[str, Any]]:
     # "one-way" is decided only after the whole document has been read.
     if len(at_will_holders) == 1:
         for severity, sentence, at, _ in one_way:
+            if "high" in mutual_exits or severity in mutual_exits:
+                continue  # both sides already have the same right
             add("one_way_termination", severity, sentence, at)
     if len(indemnitors) == 1 and "mutual" not in indemnitors:
         add("one_way_indemnity", "medium", next(iter(indemnitors.values())))
@@ -425,6 +458,20 @@ def _squash(text: str) -> str:
     return " ".join(_WORD.findall((text or "").translate(_QUOTES).lower()))
 
 
+Span = Tuple[int, int]
+
+
+def _span(document: str, excerpt: str) -> Optional[Span]:
+    """Where ``excerpt`` sits in the squashed document, or ``None``."""
+    squashed = _squash(excerpt)
+    start = document.find(squashed) if squashed else -1
+    return (start, start + len(squashed)) if start >= 0 else None
+
+
+def _overlap(a: Optional[Span], b: Optional[Span]) -> bool:
+    return bool(a and b and a[0] < b[1] and b[0] < a[1])
+
+
 def _short(value: Any, limit: int) -> str:
     return " ".join(value.split())[:limit] if isinstance(value, str) else ""
 
@@ -432,7 +479,11 @@ def _short(value: Any, limit: int) -> str:
 def grounded_ai_flags(
     ai_analysis: Any, text: str, rule_flags: List[Dict[str, Any]]
 ) -> List[Dict[str, Any]]:
-    """AI clause flags whose quote is really in the document and not a repeat."""
+    """AI clause flags whose quote is really in the document and not a repeat.
+
+    A repeat of a known flag is not listed twice, but if the AI rates it worse
+    the known flag takes the worse severity.
+    """
     raw = (
         ai_analysis.get("highLiabilityClauses")
         if isinstance(ai_analysis, dict)
@@ -441,41 +492,55 @@ def grounded_ai_flags(
     if not isinstance(raw, list) or not raw:
         return []
     document = _squash(text)
-    known = [(f["category"], _squash(f["excerpt"])) for f in rule_flags if f["excerpt"]]
+    known = [(_span(document, f["excerpt"]), f) for f in rule_flags if f["excerpt"]]
     kept: List[Dict[str, Any]] = []
     for item in raw[:MAX_FLAGS]:
         if not isinstance(item, dict) or item.get("category") not in CATEGORIES:
             continue
         severity = coerce_risk_level(item.get("severity"))
-        quote = _short(item.get("quote"), MAX_EXCERPT_CHARS)
-        squashed = _squash(quote)
-        if not severity or len(squashed) < 20 or squashed not in document:
+        raw_quote = item.get("quote")
+        quote = " ".join(raw_quote.split()) if isinstance(raw_quote, str) else ""
+        # The whole quote must be in the document, not just the part shown.
+        span = _span(document, quote) if len(_squash(quote)) >= 20 else None
+        if not severity or span is None:
             continue
         category = item["category"]
-        if any(c == category and (squashed in k or k in squashed) for c, k in known):
-            continue
-        known.append((category, squashed))
-        kept.append(
-            {
-                "ruleId": None,
-                "category": category,
-                "title": _short(item.get("title"), 120)
-                or category.replace("_", " ").capitalize(),
-                "severity": severity,
-                "explanation": _short(item.get("explanation"), 400),
-                "recommendation": _short(item.get("recommendation"), 400),
-                "excerpt": quote,
-                "source": "ai",
-            }
+        repeat = next(
+            (f for s, f in known if f["category"] == category and _overlap(s, span)),
+            None,
         )
+        if repeat is not None:
+            if RISK_RANK[severity] > RISK_RANK[repeat["severity"]]:
+                repeat["severity"] = severity
+            continue
+        flag = {
+            "ruleId": None,
+            "category": category,
+            "title": _short(item.get("title"), 120)
+            or category.replace("_", " ").capitalize(),
+            "severity": severity,
+            "explanation": _short(item.get("explanation"), 400),
+            "recommendation": _short(item.get("recommendation"), 400),
+            "excerpt": _excerpt(quote, 0),
+            "source": "ai",
+        }
+        known.append((span, flag))
+        kept.append(flag)
     return kept
 
 
-def _level_from_flags(flags: List[Dict[str, Any]]) -> Optional[str]:
+def _level_from_flags(flags: List[Dict[str, Any]], text: str) -> Optional[str]:
     if not flags:
         return None
-    highs = {f["excerpt"] for f in flags if f["severity"] == "high"}
-    if len(highs) >= _HIGHS_FOR_CRITICAL:
+    # Overlapping quotes are one clause, whichever source or category they have.
+    document = _squash(text)
+    clauses: List[Optional[Span]] = []
+    for flag in flags:
+        if flag["severity"] == "high":
+            span = _span(document, flag["excerpt"])
+            if span and not any(_overlap(span, other) for other in clauses):
+                clauses.append(span)
+    if len(clauses) >= _HIGHS_FOR_CRITICAL:
         return "critical"
     return max((f["severity"] for f in flags), key=RISK_RANK.__getitem__)
 
@@ -505,7 +570,7 @@ def assess_risk(
         for level in (
             ai_level,
             coerce_risk_level(known_level),
-            _level_from_flags(flags),
+            _level_from_flags(flags, text or ""),
         )
         if level
     ]
