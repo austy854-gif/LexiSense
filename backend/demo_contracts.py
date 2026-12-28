@@ -12,6 +12,8 @@ import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 
+from services.clause_risk import assess_risk
+
 logger = logging.getLogger(__name__)
 
 DEMO_KEYS = (
@@ -394,6 +396,13 @@ the amount the Buyer paid for the goods that gave rise to the claim.
         )
         for spec in specs
     ]
+    for doc in documents:
+        # Same scoring as an upload, so samples show what a real contract would.
+        assessment = assess_risk(
+            doc["originalText"], doc["aiAnalysis"], doc["riskLevel"]
+        )
+        doc["riskAssessment"] = assessment
+        doc["riskLevel"] = assessment["level"]
     return documents
 
 

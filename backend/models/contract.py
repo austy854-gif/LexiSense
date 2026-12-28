@@ -3,7 +3,6 @@ from typing import Annotated, Optional, List, Any, Dict
 from datetime import datetime, timezone
 import uuid
 
-
 #: Bounds on user-supplied contract metadata.
 MAX_TITLE_CHARS = 200
 MAX_TYPE_CHARS = 100
@@ -42,6 +41,7 @@ class Contract(BaseModel):
     effectiveDate: Optional[str] = None
     expiryDate: Optional[str] = None
     riskLevel: Optional[str] = None
+    riskAssessment: Optional[Dict[str, Any]] = None
     originalText: Optional[str] = None
     aiAnalysis: Optional[Dict[str, Any]] = None
     storageKey: Optional[str] = None
@@ -72,6 +72,7 @@ class ContractResponse(BaseModel):
     effectiveDate: Optional[str] = None
     expiryDate: Optional[str] = None
     riskLevel: Optional[str] = None
+    riskAssessment: Optional[Dict[str, Any]] = None
     aiAnalysis: Optional[Dict[str, Any]] = None
     aiAnalysisStatus: Optional[str] = None
     aiAnalysisError: Optional[str] = None

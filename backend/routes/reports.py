@@ -6,6 +6,7 @@ import csv
 import io
 import logging
 
+from utils.contract_fields import ELEVATED_RISK_LEVELS
 from utils.auth import get_current_user
 from services.pdf_export_service import generate_contract_pdf, generate_analytics_pdf
 
@@ -244,7 +245,9 @@ async def export_summary_pdf(
             "totalContracts": total,
             "activeContracts": sum(1 for c in contracts if c.get("status") == "active"),
             "expiringSoon": 0,
-            "highRisk": sum(1 for c in contracts if c.get("riskLevel") == "high"),
+            "highRisk": sum(
+                1 for c in contracts if c.get("riskLevel") in ELEVATED_RISK_LEVELS
+            ),
             "teamMembers": await db.users.count_documents({"organizationId": org_id}),
         },
         "byStatus": {s["_id"]: s["count"] for s in by_status if s["_id"]},

@@ -9,6 +9,8 @@
  * callers render the result as a normal text child (no dangerouslySetInnerHTML).
  */
 
+import { RISK_LEVELS } from './riskLevels';
+
 const MAX_DEPTH = 3;
 const MAX_TEXT_LENGTH = 2000;
 
@@ -117,7 +119,7 @@ export function normalizeTextList(value) {
   return toList(value).map(toDisplayText).filter(Boolean);
 }
 
-const SEVERITIES = new Set(['high', 'medium', 'low']);
+const SEVERITIES = new Set(RISK_LEVELS);
 
 /** Normalise one risk to `{ risk, severity, recommendation }` strings. */
 export function normalizeRisk(risk) {
@@ -133,7 +135,7 @@ export function normalizeRisk(risk) {
       if (!text && !recommendation) return null;
       return {
         risk: text,
-        // Only the levels RiskBadge styles; anything else shows as "Unknown".
+        // Only the levels RiskBadge styles; anything else shows as "Not assessed".
         severity: SEVERITIES.has(rawSeverity) ? rawSeverity : null,
         recommendation,
       };

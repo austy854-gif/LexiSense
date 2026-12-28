@@ -51,6 +51,28 @@ test('a user uploads a contract and reads its analysis', async ({ page }) => {
   expect(bytes).toBe(CONTRACT_TEXT);
 });
 
+test('a high-liability clause is flagged as soon as the contract is uploaded', async ({ page }) => {
+  await signInAs(page, USERS.user);
+  await page.goto('/contracts');
+  await page.getByTestId('upload-contract-btn').click();
+  await page.getByTestId('upload-title').fill('Risky MSA');
+  await page.getByTestId('upload-file').setInputFiles({
+    name: 'risky-msa.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(`${CONTRACT_TEXT} Supplier's liability under this Agreement shall be unlimited.`),
+  });
+  await page.getByTestId('upload-submit').click();
+
+  // The stubbed AI says "medium"; the clause scan raises it to critical.
+  await expect(page.getByText('Contract uploaded. Critical risk: 1 clause to review.')).toBeVisible();
+  await page.getByRole('button', { name: 'View contract' }).click();
+  await expect(page.getByTestId('contract-risk')).toContainText('Critical risk');
+  const flag = page.getByTestId('clause-flag');
+  await expect(flag).toHaveCount(1);
+  await expect(flag).toContainText('Uncapped liability');
+  await expect(flag).toContainText('shall be unlimited');
+});
+
 test('an upload over the size limit is refused with a clear message', async ({ page }) => {
   await signInAs(page, USERS.user);
   await page.goto('/contracts');

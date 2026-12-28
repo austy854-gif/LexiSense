@@ -35,30 +35,15 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { SectionErrorBoundary } from '../components/SectionErrorBoundary';
+import { RiskBadge } from '../components/RiskBadge';
+import { ClauseFlags } from '../components/ClauseFlags';
+import { RISK_TEXT_CLASSES, riskScore } from '../lib/riskLevels';
 import {
   normalizeKeyTerms,
   normalizeRisks,
   normalizeTextList,
   toDisplayText,
 } from '../lib/safeRender';
-
-/** Risk level pill; any value is coerced to text so AI drift can't crash it. */
-const RiskBadge = ({ level: rawLevel, size = 'default' }) => {
-  const level = toDisplayText(rawLevel);
-  const colors = {
-    high: 'bg-red-500/10 text-red-500 border-red-500/20',
-    medium: 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20',
-    low: 'bg-green-500/10 text-green-500 border-green-500/20',
-  };
-  return (
-    <Badge
-      variant="outline"
-      className={`${colors[level] || 'bg-gray-500/10 text-gray-500'} ${size === 'lg' ? 'text-sm px-3 py-1' : ''}`}
-    >
-      {level || 'Unknown'}
-    </Badge>
-  );
-};
 
 const StatusBadge = ({ status }) => {
   const colors = {
@@ -314,7 +299,12 @@ export default function ContractDetailPage() {
             <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-2xl font-bold">{contract.title}</h1>
               <StatusBadge status={contract.status} />
-              {contract.riskLevel && <RiskBadge level={contract.riskLevel} size="lg" />}
+              <span data-testid="contract-risk" className="inline-flex items-center gap-2">
+                <RiskBadge level={contract.riskLevel} size="lg" suffix=" risk" />
+                {riskScore(contract) !== null && (
+                  <span className="text-sm text-muted-foreground">Score {riskScore(contract)}/100</span>
+                )}
+              </span>
             </div>
             <p className="text-muted-foreground mt-1">
               {contract.contractType} • Uploaded by {contract.uploaderEmail || 'Unknown'}
@@ -448,6 +438,11 @@ export default function ContractDetailPage() {
               </Card>
             </div>
 
+            {/* High-liability clauses, shown before the analysis tabs so they can't be missed */}
+            <SectionErrorBoundary scope="clause-flags" resetKey={contract.id}>
+              <ClauseFlags contract={contract} />
+            </SectionErrorBoundary>
+
             {/* Analysis Tabs */}
             <Card>
               <Tabs defaultValue="summary" className="w-full" onValueChange={(value) => { if (value === 'document') loadDocumentText(); }}>
@@ -519,13 +514,7 @@ export default function ContractDetailPage() {
                             <div className="flex items-start gap-3">
                               <AlertTriangle
                                 className={`h-5 w-5 mt-0.5 ${
-                                  risk.severity === 'high'
-                                    ? 'text-red-500'
-                                    : risk.severity === 'medium'
-                                    ? 'text-yellow-500'
-                                    : risk.severity === 'low'
-                                    ? 'text-green-500'
-                                    : 'text-muted-foreground'
+                                  RISK_TEXT_CLASSES[risk.severity] || 'text-muted-foreground'
                                 }`}
                               />
                               <div className="flex-1">

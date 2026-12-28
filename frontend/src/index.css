@@ -42,6 +42,8 @@ code {
     --risk-low: 152 55% 30%;             /* 5.5:1 on card */
     --risk-medium: 32 90% 32%;           /* 5.6:1 on card */
     --risk-high: 17.2 87.9% 40.5%;       /* #C2410C error token (not brand red) */
+    --risk-critical: 0 80% 36%;          /* #A51212 solid fill, darker and redder than high */
+    --risk-critical-foreground: 0 0% 100%;
     --chart-1: 0 95.7% 27.6%;            /* brand blood red */
     --chart-2: 152 55% 32%;
     --chart-3: 32 90% 48%;
@@ -74,6 +76,8 @@ code {
     --risk-low: 152 50% 52%;             /* 8.0:1 on card */
     --risk-medium: 35 90% 58%;           /* 8.8:1 on card */
     --risk-high: 27 96% 61%;             /* #FB923C error token (not brand red) */
+    --risk-critical: 0 95% 76%;          /* light red fill with dark text */
+    --risk-critical-foreground: 0 0% 6.7%;
     --chart-1: 358.1 71.1% 57.5%;
     --chart-2: 152 50% 52%;
     --chart-3: 35 90% 58%;
@@ -106,6 +110,8 @@ code {
     --risk-low: 152 55% 30%;             /* 5.5:1 on card */
     --risk-medium: 32 90% 32%;           /* 5.6:1 on card */
     --risk-high: 17.2 87.9% 40.5%;       /* #C2410C error token (not brand red) */
+    --risk-critical: 0 80% 36%;          /* #A51212 solid fill, darker and redder than high */
+    --risk-critical-foreground: 0 0% 100%;
     --chart-1: 0 95.7% 27.6%;            /* brand blood red */
     --chart-2: 152 55% 32%;
     --chart-3: 32 90% 48%;

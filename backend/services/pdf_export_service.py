@@ -23,14 +23,20 @@ logger = logging.getLogger(__name__)
 PRIMARY_COLOR = HexColor("#2563eb")
 DARK_COLOR = HexColor("#1a1f26")
 GRAY_COLOR = HexColor("#6b7280")
-RED_COLOR = HexColor("#ef4444")
+CRITICAL_COLOR = HexColor("#a51212")
+ORANGE_COLOR = HexColor("#c2410c")
 YELLOW_COLOR = HexColor("#f59e0b")
 GREEN_COLOR = HexColor("#22c55e")
 
 
 def get_risk_color(risk_level: str) -> HexColor:
     """Get color based on risk level."""
-    colors = {"high": RED_COLOR, "medium": YELLOW_COLOR, "low": GREEN_COLOR}
+    colors = {
+        "critical": CRITICAL_COLOR,
+        "high": ORANGE_COLOR,
+        "medium": YELLOW_COLOR,
+        "low": GREEN_COLOR,
+    }
     return colors.get(risk_level, GRAY_COLOR)
 
 
@@ -154,11 +160,46 @@ def generate_contract_pdf(contract: Dict[str, Any]) -> bytes:
                 ("TEXTCOLOR", (2, 0), (2, -1), GRAY_COLOR),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
                 ("TOPPADDING", (0, 0), (-1, -1), 8),
+                (
+                    "TEXTCOLOR",
+                    (3, 1),
+                    (3, 1),
+                    get_risk_color(contract.get("riskLevel")),
+                ),
+                ("FONTNAME", (3, 1), (3, 1), "Helvetica-Bold"),
             ]
         )
     )
     story.append(details_table)
     story.append(Spacer(1, 20))
+
+    # High-liability clause flags (present even when the AI analysis is not)
+    flags = (contract.get("riskAssessment") or {}).get("flags") or []
+    if flags:
+        story.append(HRFlowable(width="100%", thickness=1, color=GRAY_COLOR))
+        story.append(Paragraph("Flagged Clauses", heading_style))
+        for flag in flags:
+            severity = str(flag.get("severity") or "")
+            color = get_risk_color(severity).hexval().replace("0x", "#")
+            story.append(
+                Paragraph(
+                    f'<font color="{color}"><b>[{_markup_safe(severity.upper())}]</b></font> '
+                    f"<b>{_markup_safe(flag.get('title'))}</b>. {_markup_safe(flag.get('explanation'))}",
+                    body_style,
+                )
+            )
+            if flag.get("excerpt"):
+                story.append(
+                    Paragraph(f"<i>{_markup_safe(flag['excerpt'])}</i>", body_style)
+                )
+            if flag.get("recommendation"):
+                story.append(
+                    Paragraph(
+                        f"Recommendation: {_markup_safe(flag['recommendation'])}",
+                        body_style,
+                    )
+                )
+        story.append(Spacer(1, 15))
 
     # AI Analysis Section
     analysis = contract.get("aiAnalysis", {})
@@ -285,7 +326,7 @@ def generate_analytics_pdf(stats: Dict[str, Any], contracts: List[Dict]) -> byte
         ["Total Contracts", str(overview.get("totalContracts", 0))],
         ["Active Contracts", str(overview.get("activeContracts", 0))],
         ["Expiring Soon (30 days)", str(overview.get("expiringSoon", 0))],
-        ["High Risk Contracts", str(overview.get("highRisk", 0))],
+        ["High and Critical Risk Contracts", str(overview.get("highRisk", 0))],
         ["Team Members", str(overview.get("teamMembers", 0))],
     ]
 
