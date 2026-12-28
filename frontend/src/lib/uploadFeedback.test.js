@@ -70,3 +70,39 @@ describe('bulkUploadFeedback', () => {
     expect(bulkUploadFeedback({ successful: '0', failed: '0' }).type).toBe('error');
   });
 });
+
+describe('risk in upload feedback', () => {
+  const risky = (over) => ({
+    riskLevel: 'critical',
+    riskAssessment: { flags: [{ title: 'Uncapped liability', severity: 'critical' }] },
+    ...over,
+  });
+
+  test('a high-risk upload says so straight away', () => {
+    expect(singleUploadFeedback(risky({ aiAnalysisStatus: 'success' }))).toEqual({
+      type: 'warning',
+      message: 'Contract uploaded. Critical risk: 1 clause to review.',
+    });
+  });
+
+  test('flags are reported even when the AI analysis failed', () => {
+    expect(singleUploadFeedback(risky({ aiAnalysisStatus: 'failed' })).message).toBe(
+      `${UPLOAD_NOT_ANALYZED_MESSAGE} Critical risk: 1 clause to review.`,
+    );
+  });
+
+  test('bulk uploads count high and critical contracts', () => {
+    const successful = [{ riskLevel: 'critical' }, { riskLevel: 'high' }, { riskLevel: 'low' }];
+    expect(bulkUploadFeedback({ successful: 3, failed: 0, results: { successful } })).toEqual({
+      type: 'warning',
+      message: '3 contracts uploaded. 2 high or critical risk.',
+    });
+  });
+
+  test('risk is still reported when some files failed', () => {
+    const results = { successful: [{ riskLevel: 'critical' }], failed: [{ error: 'x' }] };
+    expect(bulkUploadFeedback({ successful: 1, failed: 1, results }).message).toBe(
+      "1 uploaded, 1 didn't. 1 high or critical risk. Check each is a PDF or .txt file under 10 MB.",
+    );
+  });
+});

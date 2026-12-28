@@ -64,19 +64,8 @@ import {
   Files,
 } from 'lucide-react';
 import { toast } from 'sonner';
-
-const RiskBadge = ({ level }) => {
-  const colors = {
-    high: 'bg-red-500/10 text-red-500 border-red-500/20',
-    medium: 'bg-[hsl(var(--risk-medium)/0.12)] text-[hsl(var(--risk-medium))] border-[hsl(var(--risk-medium)/0.2)]',
-    low: 'bg-[hsl(var(--risk-low)/0.12)] text-[hsl(var(--risk-low))] border-[hsl(var(--risk-low)/0.2)]',
-  };
-  return (
-    <Badge variant="outline" className={colors[level] || 'bg-gray-500/10 text-gray-500'}>
-      {level || 'N/A'}
-    </Badge>
-  );
-};
+import { RiskBadge } from '../components/RiskBadge';
+import { clauseFlags } from '../lib/riskLevels';
 
 const StatusBadge = ({ status }) => {
   const colors = {
@@ -673,6 +662,7 @@ export default function ContractsPage() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">All Risk Levels</SelectItem>
+                        <SelectItem value="critical">Critical risk</SelectItem>
                         <SelectItem value="high">High risk</SelectItem>
                         <SelectItem value="medium">Medium Risk</SelectItem>
                         <SelectItem value="low">Low Risk</SelectItem>
@@ -763,6 +753,11 @@ export default function ContractsPage() {
                       </TableCell>
                       <TableCell>
                         <RiskBadge level={contract.riskLevel} />
+                        {clauseFlags(contract).length > 0 && (
+                          <p className="mt-1 whitespace-nowrap text-xs text-muted-foreground">
+                            {clauseFlags(contract).length} flagged
+                          </p>
+                        )}
                       </TableCell>
                       <TableCell className="text-muted-foreground">
                         {formatDate(contract.createdAt)}

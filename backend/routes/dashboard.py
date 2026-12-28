@@ -3,6 +3,7 @@ from typing import Dict, Any
 from datetime import datetime, timezone, timedelta
 import logging
 
+from utils.contract_fields import ELEVATED_RISK_LEVELS
 from utils.auth import get_current_user
 
 logger = logging.getLogger(__name__)
@@ -45,7 +46,7 @@ async def get_dashboard_stats(
     )
 
     high_risk = await db.contracts.count_documents(
-        {"organizationId": org_id, "riskLevel": "high"}
+        {"organizationId": org_id, "riskLevel": {"$in": list(ELEVATED_RISK_LEVELS)}}
     )
 
     team_members = await db.users.count_documents({"organizationId": org_id})

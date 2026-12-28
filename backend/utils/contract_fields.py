@@ -11,7 +11,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Optional
 
-_RISK_LEVELS = {"high", "medium", "low"}
+#: Contract risk levels, mildest first. Compare levels with this, never by name.
+RISK_RANK = {"low": 1, "medium": 2, "high": 3, "critical": 4}
+#: Levels counted as "high risk" in dashboards, reports and exports.
+ELEVATED_RISK_LEVELS = ("high", "critical")
 
 
 def coerce_iso_date(value: Any) -> Optional[str]:
@@ -48,7 +51,7 @@ def coerce_risk_level(value: Any) -> Optional[str]:
     if not isinstance(value, str):
         return None
     level = value.strip().lower()
-    return level if level in _RISK_LEVELS else None
+    return level if level in RISK_RANK else None
 
 
 def fields_from_analysis(analysis: Any) -> dict:

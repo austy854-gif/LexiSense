@@ -18,6 +18,7 @@ recovery.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timezone
 from typing import Awaitable, Callable, List, TypedDict
@@ -101,6 +102,38 @@ async def _m004_raise_trial_contract_cap(db) -> None:
     )
 
 
+async def _m005_backfill_risk_assessment(db) -> None:
+    """Score and flag contracts uploaded before clause scanning existed.
+
+    Uses only the stored text and stored analysis (no AI calls). An existing
+    level can go up but never down. One unreadable contract is logged and
+    skipped, so it cannot block startup.
+    """
+    from services.clause_risk import assess_risk
+
+    missing = {"riskAssessment": None, "originalText": {"$nin": [None, ""]}}
+    done = 0
+    async for doc in db.contracts.find(
+        missing, {"id": 1, "originalText": 1, "aiAnalysis": 1, "riskLevel": 1}
+    ):
+        try:
+            assessment = await asyncio.to_thread(
+                assess_risk,
+                doc["originalText"],
+                doc.get("aiAnalysis"),
+                doc.get("riskLevel"),
+            )
+        except Exception:
+            logger.exception("Could not score contract %s", doc.get("id"))
+            continue
+        await db.contracts.update_one(
+            {"_id": doc["_id"], "riskAssessment": None},
+            {"$set": {"riskAssessment": assessment, "riskLevel": assessment["level"]}},
+        )
+        done += 1
+    logger.info("Scored %d existing contract(s)", done)
+
+
 # ---------------------------------------------------------------------------
 # Migration registry -- append-only, numbered.
 # ---------------------------------------------------------------------------
@@ -125,6 +158,11 @@ MIGRATIONS: List[Migration] = [
         "version": 4,
         "name": "raise_trial_contract_cap",
         "run": _m004_raise_trial_contract_cap,
+    },
+    {
+        "version": 5,
+        "name": "backfill_risk_assessment",
+        "run": _m005_backfill_risk_assessment,
     },
 ]
 

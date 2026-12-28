@@ -18,6 +18,7 @@ class ContractVersion(BaseModel):
     effectiveDate: Optional[str] = None
     expiryDate: Optional[str] = None
     riskLevel: Optional[str] = None
+    riskAssessment: Optional[Dict[str, Any]] = None
     originalText: Optional[str] = None
     aiAnalysis: Optional[Dict[str, Any]] = None
     changedBy: str

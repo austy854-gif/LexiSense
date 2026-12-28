@@ -3,6 +3,7 @@ from fastapi.responses import Response
 from typing import Optional
 import logging
 
+from utils.contract_fields import ELEVATED_RISK_LEVELS
 from utils.auth import get_current_user
 from services.pdf_export_service import generate_contract_pdf, generate_analytics_pdf
 
@@ -77,7 +78,7 @@ async def export_analytics_pdf(current_user: dict = Depends(get_current_user)):
     )
 
     high_risk = await db.contracts.count_documents(
-        {"organizationId": org_id, "riskLevel": "high"}
+        {"organizationId": org_id, "riskLevel": {"$in": list(ELEVATED_RISK_LEVELS)}}
     )
     team_members = await db.users.count_documents({"organizationId": org_id})
 

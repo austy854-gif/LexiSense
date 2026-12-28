@@ -86,10 +86,14 @@ describe('normalizeRisks', () => {
     ]);
   });
 
-  test('unknown severities become null (RiskBadge shows "Unknown")', () => {
-    expect(normalizeRisks([{ risk: 'A', severity: 'critical' }, { risk: 'B', severity: { x: 1 } }])).toEqual([
+  test('unknown severities become null (RiskBadge shows "Not assessed")', () => {
+    expect(normalizeRisks([{ risk: 'A', severity: 'severe' }, { risk: 'B', severity: { x: 1 } }])).toEqual([
       { risk: 'A', severity: null, recommendation: '' },
       { risk: 'B', severity: null, recommendation: '' },
     ]);
+  });
+
+  test('critical is a known severity', () => {
+    expect(normalizeRisks([{ risk: 'A', severity: 'Critical' }])[0].severity).toBe('critical');
   });
 });

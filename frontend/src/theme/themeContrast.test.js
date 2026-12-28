@@ -59,6 +59,7 @@ const TEXT_PAIRS = [ // [text token, surface token]
   ['primary', 'background'], ['primary', 'card'], ['destructive', 'background'], ['destructive', 'card'],
   ['risk-low', 'card'], ['risk-medium', 'card'], ['risk-high', 'card'],
   ['risk-low', 'background'], ['risk-medium', 'background'], ['risk-high', 'background'],
+  ['risk-critical', 'card'], ['risk-critical', 'background'], ['risk-critical-foreground', 'risk-critical'],
 ];
 const UI_PAIRS = [ // non-text (WCAG 1.4.11, 3:1): form-control borders and the focus ring
   ['input', 'background'], ['input', 'card'], ['ring', 'background'], ['ring', 'card'],

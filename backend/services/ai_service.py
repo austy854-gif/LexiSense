@@ -6,6 +6,7 @@ from typing import Optional, Dict, Any, List, Tuple
 
 from services.llm import complete
 from utils.contract_fields import (
+    RISK_RANK,
     coerce_contract_value,
     coerce_iso_date,
     coerce_risk_level,
@@ -29,7 +30,10 @@ CONTRACT_ANALYSIS_PROMPT = """You are an expert legal contract analyzer. Analyze
   "parties": ["List of parties involved in the contract"],
   "keyTerms": ["List of key terms and conditions"],
   "risks": [
-    {"risk": "Description of risk", "severity": "high/medium/low", "recommendation": "How to mitigate"}
+    {"risk": "Description of risk", "severity": "critical/high/medium/low", "recommendation": "How to mitigate"}
+  ],
+  "highLiabilityClauses": [
+    {"category": "uncapped_liability, non_standard_indemnification or rogue_termination", "title": "Short name", "quote": "The exact words copied from the contract", "severity": "critical/high/medium/low", "explanation": "Why it matters", "recommendation": "What to ask for"}
   ],
   "dates": {
     "effectiveDate": "YYYY-MM-DD or null",
@@ -37,9 +41,11 @@ CONTRACT_ANALYSIS_PROMPT = """You are an expert legal contract analyzer. Analyze
     "renewalDate": "YYYY-MM-DD or null"
   },
   "value": "Contract value if mentioned, or null",
-  "riskLevel": "high/medium/low based on overall assessment",
+  "riskLevel": "critical/high/medium/low based on overall assessment",
   "recommendations": ["List of recommendations for review"]
 }
+
+In highLiabilityClauses list only these: liability with no cap, indemnities that are one-way, regardless of fault, uncapped or open-ended, and termination terms that are one-sided, without notice, penalised or that remove the right to exit. Do not list balanced, standard wording. Copy each quote word for word. Use an empty list when there are none. Use "critical" only for exposure that could exceed the value of the contract.
 
 Return ONLY valid JSON, no additional text. Dates must be YYYY-MM-DD or null. If this is only an excerpt, base the JSON on that excerpt and do not invent dates or value that are not in the text."""
 
@@ -151,7 +157,7 @@ def merge_analyses(parts: List[dict]) -> Dict[str, Any]:
     value = None
     best_rank = -1
     risk_level = None
-    rank = {"low": 1, "medium": 2, "high": 3}
+    clauses: List[dict] = []
 
     for part in parts:
         if not isinstance(part, dict) or part.get("error"):
@@ -189,6 +195,10 @@ def merge_analyses(parts: List[dict]) -> Dict[str, Any]:
                     ),
                 }
             )
+        raw_clauses = part.get("highLiabilityClauses")
+        if isinstance(raw_clauses, list):
+            # Validated against the document text in services.clause_risk.
+            clauses.extend(c for c in raw_clauses if isinstance(c, dict))
         for rec in part.get("recommendations") or []:
             if (
                 isinstance(rec, str)
@@ -205,8 +215,8 @@ def merge_analyses(parts: List[dict]) -> Dict[str, Any]:
         if coerced_value:
             value = coerced_value
         level = coerce_risk_level(part.get("riskLevel"))
-        if level and rank[level] > best_rank:
-            best_rank = rank[level]
+        if level and RISK_RANK[level] > best_rank:
+            best_rank = RISK_RANK[level]
             risk_level = level
 
     return {
@@ -214,6 +224,7 @@ def merge_analyses(parts: List[dict]) -> Dict[str, Any]:
         "parties": parties[:20],
         "keyTerms": terms[:30],
         "risks": risks[:40],
+        "highLiabilityClauses": clauses[:40],
         "dates": dates,
         "value": value,
         "riskLevel": risk_level or "unknown",

@@ -69,6 +69,9 @@ async def get_analytics_overview(
     )
 
     # Risk breakdown
+    critical_risk = await db.contracts.count_documents(
+        {"organizationId": org_id, "riskLevel": "critical"}
+    )
     high_risk = await db.contracts.count_documents(
         {"organizationId": org_id, "riskLevel": "high"}
     )
@@ -149,10 +152,15 @@ async def get_analytics_overview(
             "next90Days": expiring_90d,
         },
         "riskDistribution": {
+            "critical": critical_risk,
             "high": high_risk,
             "medium": medium_risk,
             "low": low_risk,
-            "unassessed": total_contracts - high_risk - medium_risk - low_risk,
+            "unassessed": total_contracts
+            - critical_risk
+            - high_risk
+            - medium_risk
+            - low_risk,
         },
         "byType": [
             {"type": item["_id"] or "Unknown", "count": item["count"]}

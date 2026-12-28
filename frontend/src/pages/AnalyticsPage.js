@@ -31,20 +31,11 @@ import {
 import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
 import { EmptyState } from '../components/EmptyState';
+import { RiskBadge } from '../components/RiskBadge';
 import { NothingExpiringIllustration } from '../components/illustrations/Illustrations';
 
 const CHART_COLORS = ['#8A0303', '#15803D', '#C2410C', '#4D4D52', '#E0464A', '#B1410C', '#F49A9D', '#A8A8AF'];
-const RISK_COLORS = { high: '#C2410C', medium: '#CA8A04', low: '#15803D', unassessed: '#6b7280' };
-
-const RiskBadge = ({ level }) => {
-  const colors = {
-    high: 'bg-red-500/10 text-red-500',
-    medium: 'bg-[hsl(var(--risk-medium)/0.12)] text-[hsl(var(--risk-medium))]',
-    low: 'bg-[hsl(var(--risk-low)/0.12)] text-[hsl(var(--risk-low))]',
-    unassessed: 'bg-muted text-muted-foreground',
-  };
-  return <Badge className={colors[level] || colors.unassessed}>{level}</Badge>;
-};
+const RISK_COLORS = { critical: '#A51212', high: '#C2410C', medium: '#CA8A04', low: '#15803D', unassessed: '#6b7280' };
 
 const CustomTooltip = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null;
@@ -189,7 +180,7 @@ export default function AnalyticsPage() {
           {[
             { label: 'Total Contracts', val: summary.totalContracts || 0, icon: FileText, cls: 'text-primary bg-primary/10' },
             { label: 'Active', val: summary.activeContracts || 0, icon: TrendingUp, cls: 'text-green-500 bg-green-500/10' },
-            { label: 'High risk', val: riskDist.high || 0, icon: AlertTriangle, cls: 'text-red-500 bg-red-500/10' },
+            { label: 'High and critical risk', val: (riskDist.high || 0) + (riskDist.critical || 0), icon: AlertTriangle, cls: 'text-red-500 bg-red-500/10' },
             { label: 'Team Members', val: summary.teamMembers || 0, icon: Users, cls: 'text-blue-500 bg-blue-500/10' },
           ].map(({ label, val, icon: Icon, cls }) => (
             <Card key={label} className="hover:shadow-md transition-shadow">

@@ -16,6 +16,8 @@ import {
   ArrowRight,
   RefreshCw,
 } from 'lucide-react';
+import { RiskBadge } from '../components/RiskBadge';
+import { RISK_LEVELS } from '../lib/riskLevels';
 
 // "Expiring Soon" card when nothing expires in the dashboard's 30-day window.
 const NothingExpiringCard = () => (
@@ -62,19 +64,6 @@ const StatCard = ({ title, value, icon: Icon, description, tone = 'primary' }) =
       </div>
     </CardContent>
   </Card>
-  );
-};
-
-const RiskBadge = ({ level }) => {
-  const colors = {
-    high: 'bg-red-500/10 text-red-500 border-red-500/20',  // App.css remaps to --ls-tone-red (#B1410C) for tint AA
-    medium: 'bg-[hsl(var(--risk-medium)/0.12)] text-[hsl(var(--risk-medium))] border-[hsl(var(--risk-medium)/0.2)]',
-    low: 'bg-[hsl(var(--risk-low)/0.12)] text-[hsl(var(--risk-low))] border-[hsl(var(--risk-low)/0.2)]',
-  };
-  return (
-    <Badge variant="outline" className={colors[level] || colors.low}>
-      {level || 'Unknown'}
-    </Badge>
   );
 };
 
@@ -193,7 +182,7 @@ export default function DashboardPage() {
             <NothingExpiringCard />
           )}
           <StatCard
-            title="High risk"
+            title="High and critical risk"
             value={overview.highRisk || 0}
             icon={AlertTriangle}
             description="Requires attention"
@@ -307,10 +296,10 @@ export default function DashboardPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-2">
-                    {Object.entries(stats.byRisk).map(([level, count]) => (
+                    {[...RISK_LEVELS].reverse().filter((level) => stats.byRisk[level] > 0).map((level) => (
                       <div key={level} className="flex justify-between items-center">
                         <RiskBadge level={level} />
-                        <span className="font-medium">{count}</span>
+                        <span className="font-medium">{stats.byRisk[level]}</span>
                       </div>
                     ))}
                   </div>
