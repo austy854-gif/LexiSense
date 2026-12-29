@@ -344,7 +344,7 @@ async def grid(db, db_authoritative_auth, monkeypatch, prices):
     monkeypatch.setattr(auth_route, "db", db)
 
     async def _no_email(*args, **kwargs):
-        return {"id": "test-email", "status": "sent"}
+        return {"status": "success", "email_id": "test-email"}
 
     monkeypatch.setattr(email_service, "send_invitation_email", _no_email)
     monkeypatch.setattr(team_route, "send_invitation_email", _no_email)

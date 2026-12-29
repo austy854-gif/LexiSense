@@ -256,6 +256,45 @@ class TestHashedStorage:
             assert r.status_code == 200
         assert len(set(captured_tokens)) == 2
 
+    async def test_invite_reports_email_sent_on_success(
+        self, client, users, monkeypatch
+    ):
+        async def ok(**kwargs):
+            return {"status": "success", "email_id": "msg_1"}
+
+        monkeypatch.setattr(team_route, "send_invitation_email", ok)
+        r = await client.post(
+            INVITE_URL,
+            json={"email": RECIPIENT},
+            headers=auth_headers(users["admin"]),
+        )
+        assert r.status_code == 200
+        assert r.json()["emailSent"] is True
+
+    @pytest.mark.parametrize(
+        "result",
+        [
+            {"status": "error", "message": "Email delivery failed"},
+            {"status": "logged", "message": "Email logged (API key not configured)"},
+            None,
+        ],
+    )
+    async def test_invite_reports_email_not_sent_on_failure(
+        self, client, db, users, monkeypatch, result
+    ):
+        async def failed(**kwargs):
+            return result
+
+        monkeypatch.setattr(team_route, "send_invitation_email", failed)
+        r = await client.post(
+            INVITE_URL,
+            json={"email": RECIPIENT},
+            headers=auth_headers(users["admin"]),
+        )
+        assert r.status_code == 200
+        assert r.json()["emailSent"] is False
+        assert await db.invitations.find_one({"email": RECIPIENT})
+
     def test_index_on_token_hash_and_none_on_plaintext(self):
         specs = INDEX_SPECIFICATION["invitations"]
         hashed = [s for s in specs if s["keys"] == [("tokenHash", 1)]]

@@ -457,17 +457,19 @@ _COMMIT_SHA_RE = re.compile(r"[0-9a-fA-F]{7,40}")
 
 
 def _commit_sha() -> str:
-    """Short git SHA of the running build, from Railway's RAILWAY_GIT_COMMIT_SHA.
+    """Short git SHA of the running build.
 
+    Reads RAILWAY_GIT_COMMIT_SHA first, then Render's RENDER_GIT_COMMIT.
     Read at request time (like the config probes above), so it always reflects
     the process environment. Unset, empty or whitespace-only -> "unknown".
-    Anything that is not 7-40 hex characters (malformed) also -> "unknown",
-    and this never raises, so it cannot fail /health.
+    Anything that is not 7-40 hex characters (malformed) is skipped, and this
+    never raises, so it cannot fail /health.
     """
     try:
-        sha = get_env("RAILWAY_GIT_COMMIT_SHA")
-        if sha and _COMMIT_SHA_RE.fullmatch(sha):
-            return sha[:7].lower()
+        for env_var in ("RAILWAY_GIT_COMMIT_SHA", "RENDER_GIT_COMMIT"):
+            sha = get_env(env_var)
+            if sha and _COMMIT_SHA_RE.fullmatch(sha):
+                return sha[:7].lower()
     except Exception:  # pragma: no cover - defensive; /health must not fail
         pass
     return "unknown"

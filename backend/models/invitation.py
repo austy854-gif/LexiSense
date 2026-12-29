@@ -71,3 +71,13 @@ class InvitationResponse(BaseModel):
     status: str
     expiresAt: str
     createdAt: str
+
+
+class InvitationCreatedResponse(InvitationResponse):
+    """Invite response with the result of the invitation email.
+
+    ``emailSent`` is false when the provider failed or no provider is set,
+    so the caller can show that the invite exists but the email did not go out.
+    """
+
+    emailSent: bool = False

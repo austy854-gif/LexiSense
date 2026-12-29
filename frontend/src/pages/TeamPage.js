@@ -120,8 +120,14 @@ export default function TeamPage() {
     setInviting(true);
 
     try {
-      await teamAPI.invite(inviteData.email, inviteData.role);
-      toast.success(`Invitation sent to ${inviteData.email}`);
+      const response = await teamAPI.invite(inviteData.email, inviteData.role);
+      if (response.data?.emailSent === false) {
+        toast.warning(
+          `Invitation created for ${inviteData.email}, but the email was not sent.`
+        );
+      } else {
+        toast.success(`Invitation sent to ${inviteData.email}`);
+      }
       setInviteOpen(false);
       setInviteData({ email: '', role: 'user' });
       fetchTeamData();
