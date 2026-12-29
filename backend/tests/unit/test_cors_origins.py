@@ -1,4 +1,4 @@
-"""CORS_ORIGINS must be exact http(s) origins, and cannot be empty in production."""
+"""CORS_ORIGINS must be exact http(s) origins; an empty list allows same-origin only."""
 
 import logging
 import os
@@ -140,11 +140,13 @@ def test_wildcard_error_names_the_bad_value() -> None:
     assert "wildcard" in message
 
 
-def test_empty_list_in_production_raises() -> None:
-    with pytest.raises(CorsOriginError, match="ENVIRONMENT=production"):
-        validate_cors_allow_list([], " production ")
-    with pytest.raises(CorsOriginError, match="ENVIRONMENT=production"):
-        validate_cors_allow_list([], "PRODUCTION")
+def test_empty_list_in_production_only_warns(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.WARNING, logger="cors_origins"):
+        assert validate_cors_allow_list([], " production ") == []
+        assert validate_cors_allow_list([], "PRODUCTION") == []
+    assert caplog.text.count("CORS_ORIGINS is empty") == 2
 
 
 def test_empty_list_in_development_only_warns(caplog: pytest.LogCaptureFixture) -> None:
@@ -163,11 +165,14 @@ def test_empty_list_in_test_and_unset_environment_only_warns(
     assert caplog.text.count("CORS_ORIGINS is empty") == 3
 
 
-def test_load_empty_in_production_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_load_empty_in_production_warns(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     monkeypatch.setenv("CORS_ORIGINS", "  ")
     monkeypatch.setenv("ENVIRONMENT", " Production \n")
-    with pytest.raises(CorsOriginError, match="ENVIRONMENT=production"):
-        load_cors_origins()
+    with caplog.at_level(logging.WARNING, logger="cors_origins"):
+        assert load_cors_origins() == []
+    assert "CORS_ORIGINS is empty" in caplog.text
 
 
 def test_load_empty_in_development_warns(
