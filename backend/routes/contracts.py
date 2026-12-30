@@ -41,6 +41,7 @@ from utils.env import get_env
 from services.ai_service import analyze_contract, get_chat_response
 from services.clause_risk import assess_risk
 from services.storage_service import (
+    StorageUnavailableError,
     upload_file_to_s3,
     delete_file_from_s3,
     generate_presigned_url,
@@ -187,6 +188,9 @@ ANALYSIS_FAILED_MESSAGE = (
     "The analysis didn't finish. Re-upload the contract to try again."
 )
 BULK_FILE_FAILED_MESSAGE = "We couldn't add this file. Please try again."
+STORAGE_UNAVAILABLE_MESSAGE = (
+    "File storage is unavailable right now. Nothing was saved. Please try again later."
+)
 UPLOAD_UNCONFIRMED_MESSAGE = (
     "We couldn't confirm whether this upload was saved. "
     "Check your contracts list before uploading it again."
@@ -767,6 +771,15 @@ async def upload_contract(
         else:
             contract_doc["aiAnalysisStatus"] = "success"
         committed = await _persist_contract(contract_doc)
+    except StorageUnavailableError:
+        # Durable storage is unavailable/not configured: nothing was stored, so
+        # no contract record exists. Refund the reserved slot and fail clearly.
+        logger.error("Upload rejected: durable file storage is unavailable")
+        await _rollback_failed_upload(current_user["organizationId"], storage_key, None)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=STORAGE_UNAVAILABLE_MESSAGE,
+        )
     except HTTPException:
         # Failed before the insert: purge the object, refund, keep the status.
         await _rollback_failed_upload(current_user["organizationId"], storage_key, None)
@@ -996,6 +1009,14 @@ async def bulk_upload_contracts(
             )
             await _after_upload_committed(current_user, contract)
 
+        except StorageUnavailableError:
+            logger.error(
+                "Bulk upload rejected for %r: durable file storage is unavailable",
+                file.filename,
+            )
+            results["failed"].append(
+                {"filename": file.filename, "error": STORAGE_UNAVAILABLE_MESSAGE}
+            )
         except Exception:
             logger.exception("Bulk upload failed for %r", file.filename)
             results["failed"].append(
