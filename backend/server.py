@@ -261,9 +261,8 @@ def _commit_sha() -> str:
     return commit_sha(_COMMIT_SHA_RE)
 
 
-# Keep the names that callers, tests and patches use on the server module.
+# Keep the name tests patch on the server module.
 _probe_storage = probe_storage
-_probe_config = probe_config
 
 
 # Health check endpoint with detailed checks. MUST be registered on
@@ -301,8 +300,8 @@ async def health_check():
     checks["storage"] = await _probe_storage()
 
     # AI + email configuration checks (no outbound calls, no secret values)
-    checks["ai"] = _probe_config("OPENAI_API_KEY")
-    checks["email"] = _probe_config("RESEND_API_KEY")
+    checks["ai"] = probe_config("OPENAI_API_KEY")
+    checks["email"] = probe_config("RESEND_API_KEY")
 
     return {
         "status": "healthy" if overall_healthy else "degraded",
