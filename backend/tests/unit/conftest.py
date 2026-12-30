@@ -137,7 +137,7 @@ def app(db, monkeypatch):
     audit_service.init_db(db)
 
     async def _no_send_email(*args, **kwargs):
-        return {"id": "test-email", "status": "sent"}
+        return {"status": "success", "email_id": "test-email"}
 
     # ``team.py`` imports the symbol directly, so patch it on both modules.
     monkeypatch.setattr(email_service, "send_invitation_email", _no_send_email)

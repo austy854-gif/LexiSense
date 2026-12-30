@@ -1,4 +1,4 @@
-"""/api/v1/health reports the deployed commit from RAILWAY_GIT_COMMIT_SHA."""
+"""/api/v1/health reports the deployed commit from Railway or Render."""
 
 import sys
 
@@ -49,6 +49,7 @@ def health_server(monkeypatch):
     monkeypatch.setattr(server, "db", _PingDB())
     monkeypatch.setattr(server, "_probe_storage", _storage)
     monkeypatch.delenv("RAILWAY_GIT_COMMIT_SHA", raising=False)
+    monkeypatch.delenv("RENDER_GIT_COMMIT", raising=False)
     return server
 
 
@@ -65,6 +66,35 @@ async def test_commit_is_short_sha_when_set(health_server, monkeypatch):
     monkeypatch.setenv("RAILWAY_GIT_COMMIT_SHA", FULL_SHA)
     body = await _get_health(health_server)
     assert body["commit"] == "b73dacb"
+
+
+async def test_commit_is_short_sha_from_render(health_server, monkeypatch):
+    monkeypatch.setenv("RENDER_GIT_COMMIT", FULL_SHA)
+    body = await _get_health(health_server)
+    assert body["commit"] == "b73dacb"
+
+
+async def test_railway_commit_wins_over_render(health_server, monkeypatch):
+    other = "0123456789abcdef0123456789abcdef01234567"
+    monkeypatch.setenv("RAILWAY_GIT_COMMIT_SHA", FULL_SHA)
+    monkeypatch.setenv("RENDER_GIT_COMMIT", other)
+    assert health_server._commit_sha() == "b73dacb"
+
+
+async def test_render_commit_used_when_railway_is_malformed(
+    health_server, monkeypatch
+):
+    monkeypatch.setenv("RAILWAY_GIT_COMMIT_SHA", "not-a-sha")
+    monkeypatch.setenv("RENDER_GIT_COMMIT", FULL_SHA)
+    assert health_server._commit_sha() == "b73dacb"
+
+
+@pytest.mark.parametrize("value", ["", "   ", "not-a-sha", "abc12"])
+async def test_commit_unknown_when_render_value_is_invalid(
+    health_server, monkeypatch, value
+):
+    monkeypatch.setenv("RENDER_GIT_COMMIT", value)
+    assert health_server._commit_sha() == "unknown"
 
 
 async def test_commit_unknown_when_unset(health_server):

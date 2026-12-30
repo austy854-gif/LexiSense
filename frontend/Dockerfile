@@ -1,4 +1,5 @@
-# Production Frontend Dockerfile - Multi-stage build with nginx
+# Local development frontend image, used by docker-compose.yml only.
+# Production deploys use the root Dockerfile (see render.yaml).
 FROM node:22-alpine AS builder
 
 WORKDIR /app

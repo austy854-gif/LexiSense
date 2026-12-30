@@ -1,0 +1,70 @@
+# Render Blueprint for LexiSense.
+#
+# One web service built from the root Dockerfile: the React build is compiled in
+# stage 1 and served by the FastAPI app in stage 2, so the browser and the API
+# share one origin and there is only one URL to deploy. CORS_ORIGINS can stay
+# empty because no cross-origin requests are needed.
+#
+# Deploy: Render Dashboard -> New -> Blueprint -> pick this repo -> Apply.
+# Only DATABASE_URL is required to boot. Render prompts for every `sync: false`
+# value below. Leave optional values blank; fill them in the service's
+# Environment tab later (no rebuild needed).
+
+services:
+  - type: web
+    name: lexisense
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    # `free` costs nothing. It has 512 MB. Trade-off: the service sleeps after
+    # 15 minutes of no traffic, so the next request is slow to wake it.
+    # `starter` costs money. Change to it only if you choose to pay.
+    plan: free
+    region: oregon
+    healthCheckPath: /api/v1/health
+    envVars:
+      # Full mongodb+srv:// URI from MongoDB Atlas, e.g.
+      # mongodb+srv://USER:PASSWORD@host/lexisense?retryWrites=true&w=majority
+      # The database name in the URI is used unless DB_NAME is set.
+      - key: DATABASE_URL
+        sync: false
+      # Render generates a 64-character secret. Rotating it signs everyone out.
+      - key: JWT_SECRET
+        generateValue: true
+      # Turns on the weak-JWT_SECRET guard in utils/auth.py.
+      - key: ENVIRONMENT
+        value: production
+      # Public URL of this service, e.g. https://lexisense.onrender.com.
+      # Invite and password-reset links are built from it. Stripe checkout
+      # redirects stay on this origin and fail closed while it is empty.
+      - key: APP_URL
+        sync: false
+      # From address for invite and password-reset emails, e.g.
+      # LexiSense <noreply@lexisense.net>. SENDER_EMAIL also works.
+      - key: RESEND_FROM_EMAIL
+        sync: false
+      # Stripe billing. Checkout and the webhook stay locked until both keys
+      # and at least one price are set.
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      # Stripe Price IDs for the six paid plan prices. Checkout accepts only
+      # these prices. Set the pairs you sell; unset prices cannot be bought.
+      - key: STRIPE_PRICE_STARTER_MONTHLY
+        sync: false
+      - key: STRIPE_PRICE_STARTER_ANNUAL
+        sync: false
+      - key: STRIPE_PRICE_TEAM_MONTHLY
+        sync: false
+      - key: STRIPE_PRICE_TEAM_ANNUAL
+        sync: false
+      - key: STRIPE_PRICE_BUSINESS_MONTHLY
+        sync: false
+      - key: STRIPE_PRICE_BUSINESS_ANNUAL
+        sync: false
+      # Optional integrations (add in the service's Environment tab):
+      #   OPENAI_API_KEY     turns on contract analysis and chat
+      #   RESEND_API_KEY     turns on invites, password reset and alerts
+      #   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_S3_BUCKET, AWS_REGION
+      #                      turn on contract file uploads
+      #   SENTRY_DSN         turns on error reporting

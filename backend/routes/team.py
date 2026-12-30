@@ -9,6 +9,7 @@ from models.invitation import (
     InvitationPreviewRequest,
     Invitation,
     InvitationCreate,
+    InvitationCreatedResponse,
     InvitationResponse,
     MemberRoleUpdate,
 )
@@ -95,7 +96,9 @@ async def list_team_members(current_user: dict = Depends(get_current_user)):
 
 
 @router.post(
-    "/invite", response_model=InvitationResponse, dependencies=[Depends(_require_admin)]
+    "/invite",
+    response_model=InvitationCreatedResponse,
+    dependencies=[Depends(_require_admin)],
 )
 async def invite_member(
     invitation_data: InvitationCreate, current_user: dict = Depends(get_current_user)
@@ -187,13 +190,19 @@ async def invite_member(
         token=raw_token,
     )
 
+    # send_email returns a dict on every path: "success" when the provider
+    # accepted the message, "logged" without an API key, "error" on failure.
+    email_sent = (
+        isinstance(email_result, dict) and email_result.get("status") == "success"
+    )
+
     # The invitation token is a bearer secret -- never log its value.
     logger.info(
         "Invitation created",
         extra={
             "invitation_id": invitation.id,
             "organization_id": current_user["organizationId"],
-            "email_sent": bool(email_result),
+            "email_sent": email_sent,
         },
     )
 
@@ -205,16 +214,17 @@ async def invite_member(
         resource_type="team",
         resource_id=invitation.id,
         resource_title=invitation_data.email,
-        details={"role": invitation_data.role},
+        details={"role": invitation_data.role, "email_sent": email_sent},
     )
 
-    return InvitationResponse(
+    return InvitationCreatedResponse(
         id=invitation.id,
         email=invitation.email,
         role=invitation.role,
         status=invitation.status,
         expiresAt=invitation.expiresAt,
         createdAt=invitation.createdAt,
+        emailSent=email_sent,
     )
 
 

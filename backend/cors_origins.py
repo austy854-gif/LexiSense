@@ -8,9 +8,10 @@ no path, query, fragment, or userinfo). A wildcard (``*`` as an entry, or
 credentialed responses to every site.
 
 ``server`` raises this at import, before the framework or the database client
-is constructed. An empty allow-list is refused when ``ENVIRONMENT`` (trimmed,
-lowercased) is ``production``; otherwise the caller is left with an empty
-list and this module logs a warning.
+is constructed. An empty allow-list is allowed in every environment, including
+production: the single-container deploy serves the web app from the same
+origin, so no cross-origin requests are needed. The caller is left with an
+empty list and this module logs a warning.
 
 This module stays outside ``utils`` so importing it does not run
 ``utils/__init__.py`` (which imports the auth stack).
@@ -117,20 +118,17 @@ def validate_cors_allow_list(
 ) -> list[str]:
     """Apply environment policy to a parsed CORS allow-list.
 
-    An empty list in production (``ENVIRONMENT`` trimmed and lowercased)
-    raises :class:`CorsOriginError`. In any other environment the empty
-    list is returned and a warning is logged, matching the historical
-    non-production behaviour.
+    An empty list is allowed in every environment, including production.
+    The single-container deploy serves the web app from the same origin,
+    so no cross-origin requests are needed. A warning is logged and the
+    empty list is returned. ``environment`` is kept for callers and tests.
     """
     if origins:
         return origins
-    env = (environment or "").strip().lower()
-    if env == "production":
-        raise CorsOriginError(
-            "CORS_ORIGINS is empty; set at least one exact http(s) origin "
-            "when ENVIRONMENT=production."
-        )
-    logger.warning("CORS_ORIGINS is empty - no cross-origin requests will be allowed")
+    logger.warning(
+        "CORS_ORIGINS is empty - no cross-origin requests will be allowed "
+        "(same-origin serving only)"
+    )
     return origins
 
 
@@ -138,8 +136,8 @@ def load_cors_origins() -> list[str]:
     """Read ``CORS_ORIGINS`` the same way ``utils.env.get_env`` strips values.
 
     Surrounding whitespace and a trailing newline are removed. An unset or
-    blank value is an empty allow-list, which is then checked against
-    ``ENVIRONMENT``. A wildcard or malformed origin still raises.
+    blank value is an empty allow-list (same-origin serving only). A wildcard
+    or malformed origin still raises.
     """
     raw = os.environ.get("CORS_ORIGINS")
     if raw is not None:
