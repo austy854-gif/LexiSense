@@ -15,8 +15,10 @@ services:
     name: lexisense
     runtime: docker
     dockerfilePath: ./Dockerfile
-    # starter = 2 GB, no spin-down. `free` (512 MB) sleeps after 15 minutes.
-    plan: starter
+    # `free` costs nothing. It has 512 MB and sleeps after 15 minutes of no
+    # traffic. Change to `starter` (2 GB, no spin-down, paid) only if you
+    # choose to pay for it.
+    plan: free
     region: oregon
     healthCheckPath: /api/v1/health
     envVars:

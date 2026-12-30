@@ -1,3 +1,5 @@
+# Local development stack only. Production deploys use the root Dockerfile
+# through render.yaml (one container serves both the API and the web app).
 version: '3.8'
 
 services:

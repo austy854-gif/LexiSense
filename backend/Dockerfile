@@ -1,4 +1,5 @@
-# Production Backend Dockerfile - Multi-stage build
+# Local development backend image, used by docker-compose.yml only.
+# Production deploys use the root Dockerfile (see render.yaml).
 FROM python:3.13-slim as builder
 
 WORKDIR /app
