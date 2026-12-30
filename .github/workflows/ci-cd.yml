@@ -8,8 +8,8 @@ on:
   #
   # Branch work is now validated exactly once, by the `pull_request` event
   # (updated automatically whenever the branch is pushed). `push` is limited
-  # to `main`, which is where it is actually needed: the deploy jobs below are
-  # gated on `github.ref == 'refs/heads/main' && github.event_name == 'push'`.
+  # to `main`. Deploy jobs require an explicit workflow_dispatch on main
+  # and a production environment configured with required reviewers.
   push:
     branches: [main]
   pull_request:
@@ -18,6 +18,9 @@ on:
     # Weekly security scan
     - cron: '0 2 * * 1'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 env:
   MONGO_URL: mongodb://localhost:27017
@@ -449,12 +452,14 @@ jobs:
       - name: Check Python dependencies
         run: |
           pip install pip-audit
-          pip-audit -r backend/requirements.txt --desc --format json --output backend/pip-audit.json || true
+          pip-audit -r backend/requirements.txt --desc --format json --output backend/pip-audit.json
       - name: Check Node dependencies
+        if: always()
         run: |
           cd frontend
-          yarn audit --level moderate --json > audit.json || true
+          yarn audit --level moderate --json > audit.json
       - name: Upload dependency audit results
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: dependency-audit
@@ -464,8 +469,9 @@ jobs:
 
   deploy-backend:
     name: Deploy Backend
-    needs: [backend-lint, backend-test, security-scan, e2e]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: [backend-lint, backend-test, backend-unit-tests, frontend-lint, frontend-test, security-scan, dependency-check, e2e]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    environment: production
     runs-on: ubuntu-latest
     # Secrets are surfaced as job-level env so step-level `if:` conditions can
     # test them: the `secrets` context is not available in `if:` expressions.
@@ -482,10 +488,8 @@ jobs:
       JWT_AUDIENCE: ${{ vars.JWT_AUDIENCE || 'lexisense-client' }}
     steps:
       - uses: actions/checkout@v7
-      # Railway deploys the backend itself through its GitHub integration on
-      # every push to main, so CI does not deploy there. (The former step used
-      # railwayapp/railway-deploy@v1, which does not exist and failed the job
-      # at "Set up job" even when RAILWAY_TOKEN was unset.)
+      # Railway deployment is external to this workflow. Disable its automatic
+      # main-branch deployment before merging a release candidate.
       - name: Deploy to Render
         if: ${{ env.RENDER_API_KEY != '' }}
         run: |
@@ -499,8 +503,9 @@ jobs:
 
   deploy-frontend:
     name: Deploy Frontend
-    needs: [frontend-lint, frontend-test, security-scan, e2e]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: [backend-lint, backend-test, backend-unit-tests, frontend-lint, frontend-test, security-scan, dependency-check, e2e]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    environment: production
     runs-on: ubuntu-latest
     # Secrets are surfaced as job-level env so step-level `if:` conditions can
     # test them: the `secrets` context is not available in `if:` expressions.

@@ -197,6 +197,14 @@ async def _authenticate(credentials: HTTPAuthorizationCredentials) -> dict:
     payload.setdefault("organizationId", None)
 
     if _users_collection is None:
+        if get_env("ENVIRONMENT", "development").lower() in (
+            "production",
+            "prod",
+            "staging",
+        ):
+            raise HTTPException(
+                status_code=503, detail="Authentication temporarily unavailable"
+            )
         return payload
 
     user = await _users_collection.find_one(

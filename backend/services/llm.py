@@ -21,6 +21,7 @@ async def complete(api_key: str, system_message: str, user_message: str) -> str:
     ) as client:
         response = await client.chat.completions.create(
             model=get_env("OPENAI_MODEL", DEFAULT_MODEL),
+            store=False,
             messages=[
                 {"role": "system", "content": system_message},
                 {"role": "user", "content": user_message},

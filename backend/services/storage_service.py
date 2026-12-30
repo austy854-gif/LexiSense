@@ -223,7 +223,11 @@ async def generate_presigned_url(
         logger.warning("Presigned URL not available in local mock mode")
         return None
 
-    params = {"Bucket": get_bucket_name(), "Key": storage_key}
+    params = {
+        "Bucket": get_bucket_name(),
+        "Key": storage_key,
+        "ResponseCacheControl": "no-store",
+    }
     if download_name:
         params["ResponseContentDisposition"] = f'attachment; filename="{download_name}"'
     if content_type:

@@ -181,6 +181,11 @@ async def lifespan(app: FastAPI):
                     },
                 )
 
+                if result["failed"] and get_env(
+                    "ENVIRONMENT", "development"
+                ).lower() in ("production", "prod", "staging"):
+                    raise RuntimeError("Required database indexes could not be created")
+
                 from services.storage_service import ensure_bucket_exists
 
                 if await ensure_bucket_exists():
@@ -544,7 +549,24 @@ async def readiness_check():
     db_ok = db_status == "ok"
     bootstrap_ok = bool(getattr(app.state, "bootstrap_ok", False))
     redis_status = await _probe_redis()
-    ready = db_ok and bootstrap_ok and redis_status != "unhealthy"
+    from services.malware_scan import scanner_ready, required as scanning_required
+
+    secure_environment = get_env("ENVIRONMENT", "development").lower() in (
+        "production",
+        "prod",
+        "staging",
+    )
+    scanner_ok = await scanner_ready()
+    storage_ok = (
+        not secure_environment or (await _probe_storage())["status"] == "healthy"
+    )
+    ready = (
+        db_ok
+        and bootstrap_ok
+        and redis_status != "unhealthy"
+        and scanner_ok
+        and storage_ok
+    )
     return JSONResponse(
         status_code=200 if ready else 503,
         content={
@@ -554,6 +576,8 @@ async def readiness_check():
                 "database_status": db_status,
                 "bootstrap": bootstrap_ok,
                 "redis": redis_status,
+                "malware_scanner": scanner_ok if scanning_required() else "skipped",
+                "storage": storage_ok if secure_environment else "skipped",
             },
         },
     )
@@ -641,6 +665,8 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
             # Reset so an id can never leak into a later request's context.
             request_id_var.set("")
         response.headers["X-Request-ID"] = request_id
+        if request.url.path.startswith("/api/v1/"):
+            response.headers["Cache-Control"] = "no-store"
         return response
 
 

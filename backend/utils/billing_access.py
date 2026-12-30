@@ -58,12 +58,10 @@ def upload_gate(billing: Optional[dict], now: Optional[datetime] = None) -> str:
     if tier == "team" and status in ("active", "trialing"):
         return _ALLOW
     if status == "past_due" and (tier == "team" or billing.get("stripeCustomerId")):
-        since = (
-            _parse_dt(billing.get("pastDueSince"))
-            or _parse_dt(billing.get("updatedAt"))
-            or now
+        since = _parse_dt(billing.get("pastDueSince")) or _parse_dt(
+            billing.get("updatedAt")
         )
-        if now - since <= grace_window():
+        if since is not None and now - since <= grace_window():
             return _ALLOW
         return _READONLY
     if status == "past_due":
