@@ -16,6 +16,12 @@ cors_origins = load_cors_origins()
 
 from utils.env import get_database_url, get_env  # noqa: E402
 
+# Refuse to start in production/staging when durable object storage is
+# incomplete: an accepted upload must always have a stored, retrievable file.
+from services.storage_service import validate_storage_config  # noqa: E402
+
+validate_storage_config()
+
 from fastapi import FastAPI, APIRouter, Request, Response  # noqa: E402
 from fastapi.responses import JSONResponse  # noqa: E402
 from starlette.middleware.cors import CORSMiddleware  # noqa: E402

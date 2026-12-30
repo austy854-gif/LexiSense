@@ -10,9 +10,32 @@ from utils.env import get_env
 
 logger = logging.getLogger(__name__)
 
+#: Environments where durable object storage is mandatory. Local/test
+#: environments may run in mock mode (no S3 writes); production and staging
+#: must never accept an upload without storing the original file.
+PRODUCTION_ENVIRONMENTS = frozenset({"production", "prod", "staging"})
+
+#: Back-compat snapshots (values at import time). Storage helpers read the
+#: environment at call time so runtime configuration and tests are observed.
 AWS_ACCESS_KEY_ID = get_env("AWS_ACCESS_KEY_ID")
 AWS_SECRET_ACCESS_KEY = get_env("AWS_SECRET_ACCESS_KEY")
 AWS_REGION = get_env("AWS_REGION", "us-east-1")
+
+
+class StorageUnavailableError(RuntimeError):
+    """Durable object storage is not configured or not usable.
+
+    Uploads must fail closed: callers map this to a 5xx and never create a
+    contract record without a stored original file.
+    """
+
+
+def current_environment() -> str:
+    return (get_env("ENVIRONMENT", "development") or "development").strip().lower()
+
+
+def is_production_environment() -> bool:
+    return current_environment() in PRODUCTION_ENVIRONMENTS
 
 
 def get_bucket_name() -> Optional[str]:
@@ -28,21 +51,74 @@ def get_bucket_name() -> Optional[str]:
 S3_BUCKET_NAME = get_bucket_name()
 
 
-def get_s3_client():
-    """Get the configured durable object-store client, or ``None``.
+def missing_storage_config() -> list:
+    """Names (never values) of the S3 settings that are still missing."""
+    missing = []
+    if not get_env("AWS_ACCESS_KEY_ID"):
+        missing.append("AWS_ACCESS_KEY_ID")
+    if not get_env("AWS_SECRET_ACCESS_KEY"):
+        missing.append("AWS_SECRET_ACCESS_KEY")
+    if not get_bucket_name():
+        missing.append("AWS_S3_BUCKET")
+    return missing
 
-    There is deliberately no mock/ephemeral storage path. Upload callers must
-    fail closed when this returns ``None``.
+
+def validate_storage_config() -> None:
+    """Refuse production/staging startup when durable storage is incomplete.
+
+    Local/test environments may run in mock mode with an incomplete S3
+    configuration. Production and staging have no safe mock path: every
+    accepted upload must have a durable, retrievable original file.
     """
-    if not AWS_ACCESS_KEY_ID or not AWS_SECRET_ACCESS_KEY or not get_bucket_name():
-        logger.error("Durable storage is not configured; refusing file operations")
+    missing = missing_storage_config()
+    if not missing:
+        return
+    env = current_environment()
+    if env in PRODUCTION_ENVIRONMENTS:
+        raise RuntimeError(
+            f"Durable file storage is not configured for ENVIRONMENT={env}: "
+            f"missing {', '.join(missing)}. Set the S3 variables before starting."
+        )
+    logger.warning(
+        "Durable storage not configured (%s); mock mode is enabled for %s only",
+        ", ".join(missing),
+        env,
+    )
+
+
+def get_s3_client():
+    """Get the configured durable object-store client, or ``None`` in mock mode.
+
+    Mock mode (returning ``None``) is only reachable in local/test
+    environments. In production/staging an incomplete configuration raises
+    :class:`StorageUnavailableError`, so callers fail closed instead of
+    silently reporting an unstored upload as successful.
+    """
+    access_key = get_env("AWS_ACCESS_KEY_ID")
+    secret_key = get_env("AWS_SECRET_ACCESS_KEY")
+    if not access_key or not secret_key or not get_bucket_name():
+        missing = missing_storage_config()
+        if is_production_environment():
+            logger.error(
+                "Durable storage is not configured; refusing file operation "
+                "(missing %s)",
+                ", ".join(missing),
+            )
+            raise StorageUnavailableError(
+                "Durable file storage is not configured for "
+                f"ENVIRONMENT={current_environment()} (missing {', '.join(missing)})"
+            )
+        logger.warning(
+            "Durable storage not configured (missing %s); using local mock mode",
+            ", ".join(missing),
+        )
         return None
 
     return boto3.client(
         "s3",
-        aws_access_key_id=AWS_ACCESS_KEY_ID,
-        aws_secret_access_key=AWS_SECRET_ACCESS_KEY,
-        region_name=AWS_REGION,
+        aws_access_key_id=access_key,
+        aws_secret_access_key=secret_key,
+        region_name=get_env("AWS_REGION", "us-east-1"),
     )
 
 
@@ -71,7 +147,8 @@ async def upload_file_to_s3(
 
     s3_client = get_s3_client()
     if not s3_client:
-        raise ValueError(
+        # Mock mode is local/test only; an upload still fails closed.
+        raise StorageUnavailableError(
             "Durable file storage is unavailable. Upload was not accepted."
         )
 
@@ -137,9 +214,13 @@ async def generate_presigned_url(
     The URL forces an attachment download and a known content type so a stored
     text file is not opened inline as HTML.
     """
-    s3_client = get_s3_client()
+    try:
+        s3_client = get_s3_client()
+    except StorageUnavailableError:
+        logger.error("Cannot generate presigned URL: durable storage is not configured")
+        return None
     if not s3_client:
-        logger.warning("Presigned URL not available in mock mode")
+        logger.warning("Presigned URL not available in local mock mode")
         return None
 
     params = {"Bucket": get_bucket_name(), "Key": storage_key}
@@ -163,7 +244,11 @@ async def generate_presigned_url(
 
 async def delete_file_from_s3(storage_key: str) -> bool:
     """Confirm an idempotent S3 key deletion; missing storage configuration fails closed."""
-    s3_client = get_s3_client()
+    try:
+        s3_client = get_s3_client()
+    except StorageUnavailableError:
+        logger.error("Cannot delete file: durable storage is not configured")
+        return False
     if not s3_client:
         logger.error("Cannot delete file: S3 client is not configured")
         return False
@@ -208,7 +293,10 @@ async def delete_file_from_s3(storage_key: str) -> bool:
 
 async def _delete_key_marker(storage_key: str) -> bool:
     """Best-effort hiding for upload rollback; does not confirm version removal."""
-    client = get_s3_client()
+    try:
+        client = get_s3_client()
+    except StorageUnavailableError:
+        return False
     if not client:
         return False
     try:
@@ -232,9 +320,14 @@ async def purge_uploaded_object(storage_key: str) -> bool:
     attempted but the purge reports failure, because on a versioned bucket
     that only adds a delete marker and the uploaded bytes may remain.
     """
-    s3_client = get_s3_client()
+    try:
+        s3_client = get_s3_client()
+    except StorageUnavailableError:
+        logger.error("Cannot purge %s: durable storage is not configured", storage_key)
+        return False
     if not s3_client:
-        logger.info(f"Mock purge: {storage_key}")
+        # Local/test mock mode never stored the bytes, so there is nothing to purge.
+        logger.info("Mock purge (no stored object in local mode): %s", storage_key)
         return True
     bucket = get_bucket_name()
     try:
@@ -285,10 +378,14 @@ async def purge_uploaded_object(storage_key: str) -> bool:
 
 async def ensure_bucket_exists():
     """Ensure the S3 bucket exists, create if needed."""
-    s3_client = get_s3_client()
+    try:
+        s3_client = get_s3_client()
+    except StorageUnavailableError:
+        return False
     if not s3_client:
         return False
 
+    region = get_env("AWS_REGION", "us-east-1")
     try:
         await asyncio.to_thread(s3_client.head_bucket, Bucket=get_bucket_name())
         return True
@@ -296,7 +393,7 @@ async def ensure_bucket_exists():
         error_code = e.response.get("Error", {}).get("Code")
         if error_code == "404":
             try:
-                if AWS_REGION == "us-east-1":
+                if region == "us-east-1":
                     await asyncio.to_thread(
                         s3_client.create_bucket, Bucket=get_bucket_name()
                     )
@@ -304,7 +401,7 @@ async def ensure_bucket_exists():
                     await asyncio.to_thread(
                         s3_client.create_bucket,
                         Bucket=get_bucket_name(),
-                        CreateBucketConfiguration={"LocationConstraint": AWS_REGION},
+                        CreateBucketConfiguration={"LocationConstraint": region},
                     )
                 logger.info(f"Created S3 bucket: {get_bucket_name()}")
                 return True
