@@ -939,8 +939,9 @@ class TestStartupAlertGate:
     def test_startup_uses_create_then_verify_path(self):
         import inspect
         import server
+        from utils import app_lifespan
 
-        src = inspect.getsource(server)
+        src = inspect.getsource(server) + inspect.getsource(app_lifespan)
         assert "ensure_alert_idempotency_index(db, _enable_alerts)" in src
         # The metadata-only check must not be used to enable alerts at startup.
         assert "alert_idempotency_index_ready" not in src
