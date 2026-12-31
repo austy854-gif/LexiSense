@@ -846,7 +846,7 @@ async def test_capabilities_endpoint_reports_the_grid_row(grid):
     [
         (ba.ACCESS_TRIAL, None, 3),
         (ba.ACCESS_PAID, "price_starter_m", 5),
-        (ba.ACCESS_PAID, "price_team_m", 15),
+        (ba.ACCESS_PAID, "price_team_m", 10),
         (ba.ACCESS_PAID, "price_business_m", 30),
     ],
 )

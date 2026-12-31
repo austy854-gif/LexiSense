@@ -177,6 +177,9 @@ class TestTrial:
         (call,) = fake_stripe.sessions
         assert "trial_period_days" not in call["subscription_data"]
 
+    def test_trial_length_matches_published_plan(self):
+        assert billing_route.TRIAL_DAYS == 14
+
     def test_decision(self):
         used = OrganizationBilling(organizationId="o")
         assert "trial_period_days" not in billing_route.checkout_subscription_data(
@@ -197,7 +200,7 @@ class TestPlansAndParity:
         assert {k: cards[k]["maxMembers"] for k in cards} == {
             "trial": 3,
             "starter": 5,
-            "team": 15,
+            "team": 10,
             "business": 30,
         }
 
@@ -241,7 +244,31 @@ class TestPlansAndParity:
         team = next(
             c for c in (await billing_route.get_plans())["plans"] if c["id"] == "team"
         )
-        assert (team["price"], team["priceSource"]) == (None, None)
+        # The published Team price is the built-in fallback (79/month, 948/year).
+        assert (team["price"], team["priceSource"]) == (79, "config")
+        assert (team["annual"]["price"], team["annual"]["priceSource"]) == (
+            948,
+            "config",
+        )
+
+    async def test_team_default_price_without_any_stripe_price_id(self, monkeypatch):
+        for name in plans.STRIPE_PRICE_ENV_VARS:
+            monkeypatch.delenv(name, raising=False)
+        monkeypatch.setattr(stripe_prices.stripe, "api_key", None)
+        cards = {c["id"]: c for c in (await billing_route.get_plans())["plans"]}
+        team = cards["team"]
+        assert (team["price"], team["priceSource"]) == (79, "config")
+        assert (team["annual"]["price"], team["annual"]["priceSource"]) == (
+            948,
+            "config",
+        )
+        assert team["maxMembers"] == 10
+        # Display only: without a Stripe price id checkout is still unavailable.
+        assert team["available"] is False
+        assert (cards["starter"]["price"], cards["starter"]["priceSource"]) == (
+            None,
+            None,
+        )
 
     async def test_price_lookups_are_cached(self, fake_stripe):
         await billing_route.get_plans()
@@ -252,9 +279,14 @@ class TestPlansAndParity:
         import inspect
         import re
 
-        for mod in (plans, stripe_prices, billing_route):
+        for mod in (stripe_prices, billing_route):
             src = inspect.getsource(mod)
             assert not re.search(r"\b(49|79|99|129|249)\b", src), mod.__name__
+        # plans.py may hard-code only the published Team default (79/month,
+        # 948/year); no other tier price.
+        src = inspect.getsource(plans)
+        assert not re.search(r"\b(49|99|129|249)\b", src)
+        assert plans._DEFAULT_PRICE_FALLBACKS == {"team": {"monthly": 79, "annual": 948}}
 
 
 # --- 4. seat cap per tier -----------------------------------------------------
@@ -314,7 +346,7 @@ class TestSeatCap:
         [
             (None, 3),
             (_paid("starter"), 5),
-            (_paid("team"), 15),
+            (_paid("team"), 10),
             (_paid("business"), 30),
         ],
     )
