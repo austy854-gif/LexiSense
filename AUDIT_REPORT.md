@@ -4,6 +4,8 @@
 **Date**: 2026-09-11 (Updated after Week 1 fixes)
 **Status**: Feature-complete (Phases 1-4), **Week 1 Security + Infra + Real S3: DONE**
 
+> **Current-state note:** This report describes the state at the date above, not the current tree. `docker-compose.prod.yml`, `backend/tests/unit/test_prod_compose_mongo.py`, and the unrouted agentic UI pages (`IntakeDashboardPage` and `AgenticDashboardPage`) were later removed. Production now deploys one container from the root `Dockerfile` through `render.yaml`. `docker-compose.yml`, `backend/Dockerfile`, and `frontend/Dockerfile` are for local development only.
+
 ---
 
 ## Executive Summary
@@ -27,10 +29,10 @@ LexiSense is a **feature-complete Contract Lifecycle Management SaaS** with all 
 | SEC-07: Remove hardcoded test creds | ✅ Done | Now uses env vars |
 | SEC-08: Add rate limiting | ⏳ Week 2 | |
 | SEC-09: Security headers | ⏳ Week 2 | |
-| INF-01: Production backend Dockerfile | ✅ Done | Multi-stage, gunicorn, non-root |
-| INF-02: Production frontend Dockerfile | ✅ Done | Multi-stage nginx, security headers |
+| INF-01: Production backend Dockerfile | ✅ Done | Multi-stage, gunicorn, non-root; now local development only (production uses root `Dockerfile`) |
+| INF-02: Production frontend Dockerfile | ✅ Done | Multi-stage nginx, security headers; now local development only |
 | INF-03: MongoDB health check | ✅ Done | Added to docker-compose.yml |
-| INF-04: docker-compose.prod.yml | ✅ Done | Production-ready compose |
+| INF-04: docker-compose.prod.yml | ❌ Removed | Was production-ready compose; production now uses root `Dockerfile` and `render.yaml` |
 | INF-05: GitHub Actions secrets | ⏳ Manual | Need to configure in GitHub UI |
 | INF-06: MongoDB Atlas | ⏳ Manual | Need to provision |
 | INF-07: Custom domain + SSL | ⏳ Week 3 | |
@@ -102,11 +104,11 @@ frontend/.gitignore                   (added .env)
 docker-compose.yml                    (MongoDB healthcheck, condition: service_healthy)
 backend/services/storage_service.py   (Real S3: ensure_bucket_exists, removed 'YOUR_' check)
 backend/seed_database.py              (new - 4 default templates)
-backend/Dockerfile                    (rewritten - multi-stage, gunicorn, non-root, healthcheck)
+backend/Dockerfile                    (rewritten - multi-stage, gunicorn, non-root, healthcheck; now local development only)
 backend/requirements.txt              (added gunicorn)
-frontend/Dockerfile                   (rewritten - multi-stage nginx, security headers)
+frontend/Dockerfile                   (rewritten - multi-stage nginx, security headers; now local development only)
 frontend/nginx.conf                   (new - production nginx config)
-docker-compose.prod.yml               (new - production compose)
+docker-compose.prod.yml               (new - production compose; since removed)
 .github/workflows/ci-cd.yml           (enhanced - caching, security, artifacts)
 ```
 

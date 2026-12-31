@@ -19,7 +19,6 @@ jest.mock('../api', () => ({
   templatesAPI: { list: jest.fn(), create: jest.fn(), delete: jest.fn() },
   teamAPI: { listMembers: jest.fn(), listInvitations: jest.fn(), invite: jest.fn(), updateRole: jest.fn(), removeMember: jest.fn(), cancelInvitation: jest.fn() },
   exportAPI: {},
-  agenticAPI: {},
 }));
 jest.mock('./Layout', () => ({ Layout: ({ children }) => <main>{children}</main> }));
 const admin = { id: 'u1', firstName: 'Austin', lastName: 'Auger', email: 'austin@example.com', role: 'admin' };

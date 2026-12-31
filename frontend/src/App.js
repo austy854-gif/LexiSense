@@ -22,7 +22,6 @@ import AnalyticsPage from './pages/AnalyticsPage';
 import TemplatesPage from './pages/TemplatesPage';
 import AuditLogPage from './pages/AuditLogPage';
 // Agentic subsystem is stripped for launch. Backend code kept, UI removed.
-// import AgenticDashboardPage from './pages/AgenticDashboardPage';
 import BillingPage from './pages/BillingPage';
 import { BillingUiGate } from './components/BillingUiGate';
 import ApprovalRespondPage from './pages/ApprovalRespondPage';
