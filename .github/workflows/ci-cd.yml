@@ -403,12 +403,18 @@ jobs:
         uses: trufflesecurity/trufflehog@ea68ca03c865c5f324e86e849ced20ed3cf9dbbb # v3.99.8
         with:
           path: ./
-          # Do NOT hardcode base/head here. On a push to main, `base: main` and
-          # `head: HEAD` resolve to the SAME commit, so TruffleHog exits 1 with
-          # "BASE and HEAD commits are the same. TruffleHog won't scan anything."
-          # With no base/head inputs the action auto-detects the scan range from
-          # the event: push -> before..after, pull_request -> base.sha..head.sha,
-          # schedule/workflow_dispatch -> full history.
+          # Pass an explicit base/head pair per event instead of relying on the
+          # action's event auto-detection. Both commits must resolve locally and
+          # must differ, otherwise TruffleHog aborts with "BASE and HEAD commits
+          # are the same. TruffleHog won't scan anything.":
+          #   pull_request      -> PR base SHA .. PR head SHA. github.sha is the
+          #                        synthetic merge commit here, not the PR head.
+          #   push              -> event.before .. github.sha. A brand-new branch
+          #                        has an all-zero before, so scan from the start
+          #                        of history instead of passing the zero SHA.
+          #   schedule/dispatch -> empty, i.e. the full history.
+          base: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || '' }}
+          head: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || (github.event_name == 'push' && github.sha) || '' }}
           #
           # Placeholder exclusion (full-history runs only): commit 0e278ef added
           # ENV_SETUP_GUIDE.md and env_setup_output.json with placeholder Atlas
