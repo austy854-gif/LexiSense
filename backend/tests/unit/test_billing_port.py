@@ -56,7 +56,7 @@ def paid(plan="team", **kw):
 # --- entitlement states -------------------------------------------------------
 class TestEntitlement:
     @pytest.mark.parametrize(
-        "plan,cap", [("starter", 5), ("team", 15), ("business", 30)]
+        "plan,cap", [("starter", 5), ("team", 10), ("business", 30)]
     )
     def test_paid_and_trialing_are_paid(self, plan, cap):
         for status in ("active", "trialing"):
@@ -77,7 +77,7 @@ class TestEntitlement:
             paid(billingStatus="past_due", pastDueSince=iso(-9)), NOW
         )
         assert over.state == "past_due" and over.read_only and not over.can_use_ai
-        assert over.max_members == 15  # keeps its plan's seats, just can't add more
+        assert over.max_members == 10  # keeps its plan's seats, just can't add more
 
     def test_unknown_price_is_unverified(self):
         e = ba.compute_entitlement(paid(stripePriceId="price_unknown"), NOW)

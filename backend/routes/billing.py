@@ -64,7 +64,7 @@ def init_db(database):
         logger.warning("STRIPE_SECRET_KEY not set - billing will not work")
 
 
-TRIAL_DAYS = 7
+TRIAL_DAYS = 14
 TRIAL_CONTRACT_LIMIT = 25
 CHECKOUT_PRICE_REJECTED = "This plan is not available for checkout."
 BILLING_UNAVAILABLE = "Billing is temporarily unavailable. Please try again."

@@ -12,13 +12,15 @@ Stripe prices -- the ONLY prices checkout will accept (server-side allowlist):
 ``STRIPE_PRICE_BUSINESS_MONTHLY``  ``STRIPE_PRICE_BUSINESS_ANNUAL``
 
 Member caps (``0`` = unlimited): ``BILLING_TRIAL_MAX_MEMBERS`` (3),
-``BILLING_STARTER_MAX_MEMBERS`` (5), ``BILLING_TEAM_MAX_MEMBERS`` (15),
+``BILLING_STARTER_MAX_MEMBERS`` (5), ``BILLING_TEAM_MAX_MEMBERS`` (10),
 ``BILLING_BUSINESS_MAX_MEMBERS`` (30).
 
-Displayed prices are NOT hard-coded. ``/billing/plans`` shows the amount of the
-same Stripe Price object checkout charges (see ``services.stripe_prices``).
-``BILLING_<PLAN>_PRICE_MONTHLY`` / ``_ANNUAL`` are optional fallbacks used only
-when Stripe can't be reached; a mismatch with Stripe is logged as an error.
+``/billing/plans`` shows the amount of the same Stripe Price object checkout
+charges (see ``services.stripe_prices``). ``BILLING_<PLAN>_PRICE_MONTHLY`` /
+``_ANNUAL`` are optional fallbacks used when Stripe can't be reached or the
+price id is not configured; a mismatch with Stripe is logged as an error. The
+only built-in fallback is the published Team plan price ($79/month, $948/year)
+so the billing page can show it before Stripe price ids exist.
 
 Values are read on every call so tests and config changes need no re-import.
 """
@@ -42,8 +44,16 @@ CHECKOUT_INTERVALS: Dict[str, str] = {"monthly": "month", "annual": "year"}
 _PRICE_ENV_SUFFIX = {"monthly": "MONTHLY", "annual": "ANNUAL"}
 
 _NAMES = {"starter": "Starter", "team": "Team", "business": "Business"}
-#: Option B seat caps (approved Oct 19, 2026). Overridable by env.
-_MEMBER_DEFAULTS = {"trial": 3, "starter": 5, "team": 15, "business": 30}
+#: Seat caps. Team is the published plan (10 users); the rest are Option B.
+#: Overridable by env.
+_MEMBER_DEFAULTS = {"trial": 3, "starter": 5, "team": 10, "business": 30}
+
+#: Published Team price in whole USD per interval (monthly total, annual total).
+#: Used when BILLING_TEAM_PRICE_MONTHLY / _ANNUAL is unset, including when no
+#: Stripe price id exists yet. Display only: checkout still needs a price id.
+_DEFAULT_PRICE_FALLBACKS: Dict[str, Dict[str, int]] = {
+    "team": {"monthly": 79, "annual": 948},
+}
 
 
 def stripe_price_env_var(plan_id: str, interval: str) -> str:
@@ -109,7 +119,10 @@ def _build_plan(plan_id: str) -> PlanConfig:
         max_members=_limit(_env_int(env + "MAX_MEMBERS", _MEMBER_DEFAULTS[plan_id])),
         interval_prices=prices,
         fallback_prices={
-            i: _env_int(env + "PRICE_" + _PRICE_ENV_SUFFIX[i], None)
+            i: _env_int(
+                env + "PRICE_" + _PRICE_ENV_SUFFIX[i],
+                _DEFAULT_PRICE_FALLBACKS.get(plan_id, {}).get(i),
+            )
             for i in CHECKOUT_INTERVALS
         },
     )

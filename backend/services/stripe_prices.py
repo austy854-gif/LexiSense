@@ -51,7 +51,8 @@ def display_price(plan: PlanConfig, interval: str) -> dict:
     """``{"priceId", "amount", "currency", "source", "taxBehavior", "taxInclusive", "priceLabel"}`` for plan + interval.
 
     ``source`` is ``"stripe"`` (amount of the exact price checkout charges),
-    ``"config"`` (env fallback, Stripe unreachable) or ``None`` (unknown).
+    ``"config"`` (configured/default fallback, Stripe unreachable or no price
+    id yet) or ``None`` (unknown).
     """
     price_id = plan.price_for_interval(interval)
     fallback = plan.fallback_prices.get(interval)
@@ -64,6 +65,8 @@ def display_price(plan: PlanConfig, interval: str) -> dict:
         "taxBehavior": configured_tax,
     }
     if not price_id:
+        if fallback is not None:
+            result.update(amount=fallback, source="config")
         return _with_tax_label(result)
     stripe_price = _fetch_price(price_id)
     if stripe_price and stripe_price.get("unit_amount") is not None:

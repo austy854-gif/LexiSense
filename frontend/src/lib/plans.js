@@ -9,7 +9,7 @@ export const BILLING_INTERVALS = ['monthly', 'annual'];
 
 export const PAID_PLANS = [
   { id: 'starter', name: 'Starter', maxMembers: 5, prices: { monthly: 49, annual: 39 } },
-  { id: 'team', name: 'Team', maxMembers: 15, prices: { monthly: 129, annual: 99 }, highlight: true },
+  { id: 'team', name: 'Team', maxMembers: 10, prices: { monthly: 79, annual: 79 }, highlight: true },
   { id: 'business', name: 'Business', maxMembers: 30, prices: { monthly: 249, annual: 199 } },
 ];
 
@@ -37,4 +37,4 @@ export const membersLabel = (plan) => `Up to ${plan.maxMembers} members`;
 
 // Trial facts: seats from plans.py (_MEMBER_DEFAULTS["trial"]); days and
 // contract cap from billing.py (TRIAL_DAYS, TRIAL_CONTRACT_LIMIT).
-export const TRIAL = { days: 7, maxMembers: 3, contracts: 25 };
+export const TRIAL = { days: 14, maxMembers: 3, contracts: 25 };
